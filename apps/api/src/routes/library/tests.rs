@@ -1,12 +1,14 @@
 use axum::body::Body;
-use axum::http::header::{CONTENT_DISPOSITION, CONTENT_RANGE, CONTENT_TYPE, RANGE};
+use axum::http::header::{
+    CONTENT_DISPOSITION, CONTENT_RANGE, CONTENT_TYPE, ETAG, IF_NONE_MATCH, RANGE,
+};
 use axum::http::{Method, Request, StatusCode};
 use homebeats_database::DbPool;
-use homebeats_media::testing::wav;
+use homebeats_media::testing::{png, wav};
 use serde_json::{Value, json};
 
 use crate::helpers::auth::testing::{disable, read_token};
-use crate::helpers::testing::{TestServer, app, get, send};
+use crate::helpers::testing::{RELEASE_ID, TestServer, app, get, send};
 
 fn id(body: &Value) -> &str {
     body["data"]["id"].as_str().expect("an id")
@@ -292,4 +294,132 @@ async fn lyrics_are_kept_as_lrc_beside_the_track(db: DbPool) {
         .await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     assert!(!file.exists());
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+async fn edits_reach_the_files_and_every_view(db: DbPool) {
+    let server = TestServer::start(db).await;
+    let alice = server.register("alice").await;
+    let bob = server.register("bob").await;
+    let created = server.upload("Old", &bob).await;
+    let track = id(&created.body).to_owned();
+    let edit = json!({
+        "trackIds": [track],
+        "changes": {"title": "New", "artist": "Band", "album": "First", "year": 1999, "genre": null}
+    });
+    let uri = "/api/v1/tracks";
+    let edited = server.call_json(Method::PATCH, uri, &bob, &edit).await;
+    assert_eq!(edited.status, StatusCode::OK, "{}", edited.body);
+    let data = &edited.body["data"];
+    assert_eq!(data["tracks"][0]["title"], "New");
+    assert_eq!(data["failed"], json!([]));
+    let album = data["tracks"][0]["albumId"].as_str().expect("an id");
+
+    let albums = server.get("/api/v1/albums", &alice).await;
+    assert_eq!(albums.body["total"], 1, "the old album is gone");
+    assert_eq!(albums.body["items"][0]["title"], "First");
+    assert_eq!(albums.body["items"][0]["year"], 1999);
+
+    let artwork = format!("/api/v1/albums/{album}/artwork");
+    let none = server.get(&artwork, &alice).await;
+    assert_eq!(none.status, StatusCode::NOT_FOUND);
+    let image = png(200, 100);
+    let set = server
+        .call(Method::PUT, &artwork, &bob, image.clone())
+        .await;
+    assert_eq!(set.status, StatusCode::OK, "{}", set.body);
+    let whole = server.get(&artwork, &alice).await;
+    assert_eq!(whole.headers[CONTENT_TYPE], "image/png");
+    assert_eq!(whole.bytes, image);
+    let small = server.get(&format!("{artwork}?size=50"), &alice).await;
+    assert_eq!(small.headers[CONTENT_TYPE], "image/jpeg");
+    assert!(small.headers[ETAG] != whole.headers[ETAG]);
+    let ticket = server
+        .call(Method::POST, "/api/v1/media-tickets", &alice, Body::empty())
+        .await;
+    let ticket = ticket.body["data"]["ticket"].as_str().expect("a ticket");
+    let request = Request::get(format!("{artwork}?ticket={ticket}"))
+        .header(IF_NONE_MATCH, &whole.headers[ETAG])
+        .body(Body::empty())
+        .expect("request");
+    let again = send(server.router.clone(), request).await;
+    assert_eq!(again.status, StatusCode::NOT_MODIFIED);
+    let wrong = server.get(&format!("{artwork}?size=5"), &alice).await;
+    assert_eq!(wrong.status, StatusCode::BAD_REQUEST);
+
+    let removed = server
+        .call(Method::DELETE, &artwork, &bob, Body::empty())
+        .await;
+    assert_eq!(removed.status, StatusCode::OK);
+    let none = server.get(&artwork, &alice).await;
+    assert_eq!(none.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+async fn edits_need_the_uploader_and_valid_input(db: DbPool) {
+    let server = TestServer::start(db).await;
+    server.register("alice").await;
+    let bob = server.register("bob").await;
+    let carol = server.register("carol").await;
+    let created = server.upload("Song", &bob).await;
+    let track = id(&created.body);
+    let edit = |changes: Value| json!({"trackIds": [track], "changes": changes});
+    for (token, body, status) in [
+        (&carol, edit(json!({"title": "X"})), StatusCode::FORBIDDEN),
+        (&bob, edit(json!({})), StatusCode::BAD_REQUEST),
+        (&bob, edit(json!({"year": 0})), StatusCode::BAD_REQUEST),
+        (
+            &bob,
+            json!({"trackIds": [], "changes": {"title": "X"}}),
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        let uri = "/api/v1/tracks";
+        let response = server.call_json(Method::PATCH, uri, token, &body).await;
+        assert_eq!(response.status, status, "{body}");
+    }
+    let artwork = format!("/api/v1/tracks/{track}/artwork");
+    let refused = server.call(Method::PUT, &artwork, &carol, png(9, 9)).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    let refused = server.call(Method::PUT, &artwork, &bob, "<svg/>").await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+async fn suggestions_can_be_saved(db: DbPool) {
+    let server = TestServer::start(db).await;
+    let token = server.register("alice").await;
+    let created = server.upload("Song", &token).await;
+    let track = format!("/api/v1/tracks/{}", id(&created.body));
+    let album = created.body["data"]["albumId"].as_str().expect("an id");
+
+    let tags = server
+        .get(&format!("{track}/tag-suggestions"), &token)
+        .await;
+    assert_eq!(tags.body["items"][0]["title"], "Song", "{}", tags.body);
+    let lyrics = server
+        .get(&format!("{track}/lyrics-suggestions"), &token)
+        .await;
+    assert_eq!(lyrics.body["items"][0]["lyrics"]["synced"], true);
+    let uri = format!("/api/v1/albums/{album}/release-suggestions");
+    let releases = server.get(&uri, &token).await;
+    assert_eq!(releases.body["items"][0]["id"], RELEASE_ID.to_string());
+
+    let cover = server
+        .get(&format!("/api/v1/releases/{RELEASE_ID}/artwork"), &token)
+        .await;
+    assert_eq!(cover.status, StatusCode::OK);
+    let artwork = format!("{track}/artwork");
+    let saved = server
+        .call(Method::PUT, &artwork, &token, cover.bytes.clone())
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    assert_eq!(server.get(&artwork, &token).await.bytes, cover.bytes);
+    let unknown = server
+        .get(&format!("/api/v1/releases/{album}/artwork"), &token)
+        .await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
 }

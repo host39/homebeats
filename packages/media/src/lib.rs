@@ -2,6 +2,8 @@
 //!
 //! File system calls and tag parsing run on Tokio's blocking pool.
 
+mod artwork;
+mod edit;
 mod fingerprint;
 mod music_folder;
 mod tags;
@@ -9,6 +11,7 @@ mod tags;
 pub mod testing;
 mod upload;
 
+pub use crate::artwork::{THUMBNAIL_SIZES, thumbnail};
 pub use crate::music_folder::MusicFolder;
 
 use homebeats_core::{DomainError, DomainResult};

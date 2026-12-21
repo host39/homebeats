@@ -1,12 +1,17 @@
 //! Helpers for colocated route tests.
 
+use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
-use homebeats_core::{Environment, LogLevel};
+use homebeats_core::{
+    Artwork, DomainResult, Environment, LogLevel, Lyrics, LyricsSuggestion, MusicCatalog,
+    RecordingQuery, ReleaseSuggestion, TagSuggestion, TrackTags,
+};
 use homebeats_database::operations::migrate;
 use homebeats_database::{DbConfig, DbPool, DbSsl};
 use homebeats_media::MusicFolder;
@@ -15,6 +20,7 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 use tempfile::TempDir;
 use tower::ServiceExt;
+use uuid::Uuid;
 
 use crate::config::{AppConfig, AppState};
 use crate::helpers::auth::Identity;
@@ -46,6 +52,7 @@ pub fn config() -> AppConfig {
         music_dir: std::env::temp_dir(),
         scan_interval: None,
         max_upload_bytes: 64 * 1024,
+        lookups: None,
     }
 }
 
@@ -57,12 +64,64 @@ pub async fn app_with(config: AppConfig) -> Router {
         config,
         identity: auth::identity().await,
         music: MusicFolder::open(folder.path()).expect("opened"),
+        catalog: Some(Arc::new(FakeCatalog)),
     });
     app.router
 }
 
 pub async fn app() -> Router {
     app_with(config()).await
+}
+
+/// Knows one song, one release, and its cover.
+struct FakeCatalog;
+
+/// The release [`FakeCatalog`] has a cover for.
+pub const RELEASE_ID: Uuid = Uuid::from_u128(1);
+
+#[async_trait]
+impl MusicCatalog for FakeCatalog {
+    async fn recordings(&self, query: &RecordingQuery) -> DomainResult<Vec<TagSuggestion>> {
+        Ok(vec![TagSuggestion {
+            tags: TrackTags {
+                title: Some(query.title.clone()),
+                year: Some(1999),
+                ..TrackTags::default()
+            },
+            duration_ms: None,
+            release_id: RELEASE_ID,
+        }])
+    }
+
+    async fn releases(
+        &self,
+        title: &str,
+        artist: Option<&str>,
+    ) -> DomainResult<Vec<ReleaseSuggestion>> {
+        Ok(vec![ReleaseSuggestion {
+            id: RELEASE_ID,
+            title: title.to_owned(),
+            artist: artist.unwrap_or_default().to_owned(),
+            year: None,
+        }])
+    }
+
+    async fn artwork(&self, release_id: Uuid) -> DomainResult<Option<Artwork>> {
+        if release_id != RELEASE_ID {
+            return Ok(None);
+        }
+        Artwork::new(homebeats_media::testing::png(200, 200)).map(Some)
+    }
+
+    async fn lyrics(&self, query: &RecordingQuery) -> DomainResult<Vec<LyricsSuggestion>> {
+        Ok(vec![LyricsSuggestion {
+            title: query.title.clone(),
+            artist: "Artist".to_owned(),
+            album: None,
+            duration_ms: Some(query.duration_ms),
+            lyrics: Lyrics::parse("[00:01.00] La la")?,
+        }])
+    }
 }
 
 /// The whole app on a throwaway database and music folder.
@@ -87,6 +146,7 @@ impl TestServer {
             db,
             identity: identity.clone(),
             music: MusicFolder::open(folder.path()).expect("opened"),
+            catalog: Some(Arc::new(FakeCatalog)),
         });
         Self {
             router,

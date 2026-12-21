@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use homebeats_core::{LibraryService, LyricsService, PlaylistService, ScanService, UploadService};
+use homebeats_core::{
+    EditService, LibraryService, LookupService, LyricsService, PlaylistService, ScanService,
+    UploadService,
+};
 use homebeats_database::DbPool;
 use homebeats_media::MusicFolder;
 use homebeats_security::MediaTickets;
@@ -13,7 +16,9 @@ use crate::config::AppConfig;
 pub struct AppState {
     pub config: Arc<AppConfig>,
     pub db: DbPool,
+    pub edits: Arc<EditService>,
     pub library: Arc<LibraryService>,
+    pub lookups: Arc<LookupService>,
     pub lyrics: Arc<LyricsService>,
     pub playlists: Arc<PlaylistService>,
     pub scans: Arc<ScanService>,

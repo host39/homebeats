@@ -12,8 +12,8 @@ use std::sync::Arc;
 use axum::Router;
 use axum::middleware::from_fn;
 use homebeats_core::{
-    LibraryRepository, LibraryService, LyricsService, MusicStore, PlaylistService, ScanService,
-    UploadService,
+    EditService, LibraryRepository, LibraryService, LookupService, LyricsService, MusicCatalog,
+    MusicStore, PlaylistService, ScanService, UploadService,
 };
 use homebeats_database::DbPool;
 use homebeats_database::repositories::{SqlxLibraryRepository, SqlxPlaylistRepository};
@@ -35,6 +35,8 @@ pub struct AppDependencies {
     pub db: DbPool,
     pub identity: Identity,
     pub music: MusicFolder,
+    /// `None` turns lookups off.
+    pub catalog: Option<Arc<dyn MusicCatalog>>,
 }
 
 /// The app and the state its background tasks share.
@@ -49,6 +51,7 @@ pub fn create_app(dependencies: AppDependencies) -> App {
         db,
         identity,
         music,
+        catalog,
     } = dependencies;
 
     let cors_options = CorsOptions {
@@ -59,6 +62,12 @@ pub fn create_app(dependencies: AppDependencies) -> App {
     let store: Arc<dyn MusicStore> = Arc::new(music.clone());
     let changes = Arc::new(Mutex::new(()));
     let state = AppState {
+        edits: Arc::new(EditService::new(
+            Arc::clone(&library),
+            Arc::clone(&store),
+            Arc::clone(&changes),
+        )),
+        lookups: Arc::new(LookupService::new(Arc::clone(&library), catalog)),
         library: Arc::new(LibraryService::new(
             Arc::clone(&library),
             Arc::clone(&store),

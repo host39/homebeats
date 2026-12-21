@@ -1,10 +1,12 @@
 //! API configuration parsed from environment variables. See `docs/env.md`.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
-use homebeats_core::{Environment, LogLevel};
+use homebeats_core::{DomainResult, Environment, LogLevel, MusicCatalog};
 use homebeats_database::{DbConfig, Env, EnvError, EnvParser};
+use homebeats_lookup::PublicCatalog;
 use homebeats_middleware::origin;
 use homebeats_security::SecretKey;
 
@@ -31,9 +33,26 @@ pub struct AppConfig {
     /// Time between scans of the music folder; `None` scans at startup only.
     pub scan_interval: Option<Duration>,
     pub max_upload_bytes: u64,
+    pub lookups: Option<LookupConfig>,
+}
+
+/// Lookups in public music databases.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LookupConfig {
+    /// Address or page of the operator, sent to MusicBrainz with each lookup.
+    pub contact: Option<String>,
 }
 
 impl AppConfig {
+    /// The databases lookups ask, unless they are turned off.
+    pub fn catalog(&self) -> DomainResult<Option<Arc<dyn MusicCatalog>>> {
+        let Some(lookups) = &self.lookups else {
+            return Ok(None);
+        };
+        let catalog = PublicCatalog::new(lookups.contact.as_deref())?;
+        Ok(Some(Arc::new(catalog)))
+    }
+
     pub fn parse(env: &Env) -> Result<Self, EnvError> {
         let mut parser = EnvParser::new(env);
         let environment = parser.parse::<Environment>("ENVIRONMENT");
@@ -69,6 +88,15 @@ impl AppConfig {
         let music_dir = parser.required("MUSIC_DIR");
         let scan_minutes = parser.parse_or::<u64>("SCAN_INTERVAL_MINUTES", 15);
         let max_upload_mb = parser.parse_or::<u64>("MAX_UPLOAD_MB", 1024);
+        let lookups = parser.parse_or("MUSIC_LOOKUPS", true);
+        let contact = parser.optional("MUSIC_LOOKUPS_CONTACT");
+        // It becomes part of a request header.
+        if contact
+            .as_deref()
+            .is_some_and(|text| !text.chars().all(|letter| matches!(letter, ' '..='~')))
+        {
+            parser.reject("MUSIC_LOOKUPS_CONTACT");
+        }
         let identity = IdentityConfig::parse(env);
         for field in identity.as_ref().err().into_iter().flatten() {
             parser.reject(field);
@@ -92,6 +120,7 @@ impl AppConfig {
             music_dir: music_dir.into(),
             scan_interval: (scan_minutes > 0).then(|| Duration::from_secs(scan_minutes * 60)),
             max_upload_bytes: max_upload_mb.saturating_mul(MEGABYTE),
+            lookups: lookups.then_some(LookupConfig { contact }),
         })
     }
 }
@@ -142,6 +171,7 @@ mod tests {
         assert!(config.cors_allowed_origins.is_empty());
         assert_eq!(config.scan_interval, Some(Duration::from_secs(15 * 60)));
         assert_eq!(config.max_upload_bytes, 1024 * MEGABYTE);
+        assert_eq!(config.lookups, Some(LookupConfig { contact: None }));
     }
 
     #[test]
@@ -197,6 +227,19 @@ mod tests {
         ]))
         .expect("valid");
         assert_eq!(config.scan_interval, None);
+    }
+
+    #[test]
+    fn parses_lookups() {
+        let parse =
+            |name, value| AppConfig::parse(&env(&[("ENVIRONMENT", "local"), (name, value)]));
+        let off = parse("MUSIC_LOOKUPS", "false").expect("valid");
+        assert!(off.catalog().expect("built").is_none());
+        let contact = "https://music.example.com";
+        let named = parse("MUSIC_LOOKUPS_CONTACT", contact).expect("valid");
+        assert!(named.catalog().expect("built").is_some());
+        let error = parse("MUSIC_LOOKUPS_CONTACT", "two\nlines").expect_err("refused");
+        assert_eq!(error.fields, ["MUSIC_LOOKUPS_CONTACT"]);
     }
 
     #[test]

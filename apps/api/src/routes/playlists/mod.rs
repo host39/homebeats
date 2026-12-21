@@ -25,6 +25,7 @@ use crate::config::AppState;
 use crate::helpers::auth::Caller;
 use crate::helpers::download::attachment;
 use crate::routes::library::serializer::{time, track, whole};
+use crate::routes::library::track_ids;
 
 type Details<T> = Json<DetailsResponse<T>>;
 
@@ -65,10 +66,6 @@ fn entry(actor: Actor, entry: PlaylistEntry) -> PlaylistEntryResponse {
 
 fn parse_id(field: &str, id: &str) -> DomainResult<Uuid> {
     Uuid::parse_str(id).map_err(|_| DomainError::validation("This is no id.").with_field(field))
-}
-
-fn track_ids(ids: &[String]) -> DomainResult<Vec<Uuid>> {
-    ids.iter().map(|id| parse_id("trackIds", id)).collect()
 }
 
 /// The caller's playlists by name. Compare `revision` to see which ones changed.

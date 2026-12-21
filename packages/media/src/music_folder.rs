@@ -4,13 +4,13 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use homebeats_core::{
-    AudioFile, AudioFormat, DomainError, DomainResult, MAX_LYRICS_BYTES, MusicStore, StagedUpload,
-    StoredFile, TrackPath,
+    Artwork, AudioFile, AudioFormat, DomainError, DomainResult, MAX_LYRICS_BYTES, MusicStore,
+    StagedUpload, StoredFile, TagChanges, TrackPath,
 };
 use uuid::Uuid;
 
 use crate::upload::FolderUpload;
-use crate::{blocking, tags};
+use crate::{artwork, blocking, edit, tags};
 
 const LYRICS_EXTENSION: &str = "lrc";
 
@@ -118,6 +118,44 @@ impl MusicStore for MusicFolder {
         .await
     }
 
+    async fn write_tags(&self, path: &TrackPath, changes: &TagChanges) -> DomainResult<AudioFile> {
+        let (file, staged) = (self.locate(path), self.staging_path());
+        let changes = changes.clone();
+        blocking(move || edit::rewrite(&file, &staged, |tag| edit::change_tags(tag, &changes)))
+            .await
+    }
+
+    async fn read_artwork(&self, path: &TrackPath) -> DomainResult<Option<Artwork>> {
+        let file = self.locate(path);
+        // An image in the music folder itself belongs to no album.
+        let folder = path.as_str().contains('/').then(|| file.with_file_name(""));
+        blocking(move || {
+            if let Some(artwork) = artwork::embedded(&file)? {
+                return Ok(Some(artwork));
+            }
+            folder.map_or(Ok(None), |folder| {
+                artwork::beside(&folder)
+                    .map_err(|error| DomainError::internal("media.artwork.read.failed", error))
+            })
+        })
+        .await
+    }
+
+    async fn write_artwork(
+        &self,
+        path: &TrackPath,
+        artwork: Option<&Artwork>,
+    ) -> DomainResult<AudioFile> {
+        let (file, staged) = (self.locate(path), self.staging_path());
+        let artwork = artwork.cloned();
+        blocking(move || {
+            edit::rewrite(&file, &staged, |tag| {
+                edit::change_cover(tag, artwork.as_ref());
+            })
+        })
+        .await
+    }
+
     async fn stage(&self) -> DomainResult<Box<dyn StagedUpload>> {
         let upload = FolderUpload::create(self.root.clone(), self.staging_path())
             .await
@@ -210,7 +248,8 @@ fn delete(root: &Path, file: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::wav;
+    use crate::testing::{png, wav};
+    use homebeats_core::TrackTags;
 
     fn path(text: &str) -> TrackPath {
         TrackPath::new(text).expect("valid path")
@@ -282,6 +321,61 @@ mod tests {
         );
         music.delete(&song).await.expect("deleted");
         assert!(!place.path().join("a").exists(), "the lyrics go too");
+    }
+
+    #[tokio::test]
+    async fn edits_tags_and_covers_inside_the_file() {
+        let (place, music) = folder();
+        fs::create_dir(place.path().join("a")).expect("folder");
+        fs::write(place.path().join("a/song.wav"), wav(Some("Old"))).expect("file");
+        let song = path("a/song.wav");
+        let changes = TagChanges {
+            title: Some(Some("New".to_owned())),
+            album_artist: Some(Some("Band".to_owned())),
+            year: Some(Some(1999)),
+            track_number: Some(Some(3)),
+            compilation: Some(true),
+            ..TagChanges::default()
+        };
+        let edited = music.write_tags(&song, &changes).await.expect("edited");
+        assert_eq!(edited.tags, changes.apply(TrackTags::default()));
+        assert_eq!(edited, music.read(&song).await.expect("read"));
+
+        let cover = Artwork::new(png(10, 10)).expect("a PNG");
+        let edited = music
+            .write_artwork(&song, Some(&cover))
+            .await
+            .expect("edited");
+        assert_eq!(edited.tags.title.as_deref(), Some("New"), "tags stay");
+        let kept = TagChanges {
+            title: Some(None),
+            ..TagChanges::default()
+        };
+        music.write_tags(&song, &kept).await.expect("edited");
+        let read = music.read_artwork(&song).await.expect("read");
+        assert_eq!(read, Some(cover), "the cover stays");
+
+        music.write_artwork(&song, None).await.expect("removed");
+        assert_eq!(music.read_artwork(&song).await.expect("read"), None);
+        fs::write(place.path().join("a/cover.jpg"), png(20, 20)).expect("file");
+        let read = music.read_artwork(&song).await.expect("read");
+        assert_eq!(read.expect("the folder's image").bytes(), png(20, 20));
+        assert_eq!(staged_count(place.path()), 0);
+    }
+
+    #[tokio::test]
+    async fn a_failed_edit_leaves_the_file_alone() {
+        let (place, music) = folder();
+        fs::write(place.path().join("fake.wav"), "no music").expect("file");
+        let changes = TagChanges {
+            title: Some(Some("New".to_owned())),
+            ..TagChanges::default()
+        };
+        let result = music.write_tags(&path("fake.wav"), &changes).await;
+        assert_eq!(result.expect_err("refused").code(), "VALIDATION_ERROR");
+        let left = fs::read(place.path().join("fake.wav")).expect("file");
+        assert_eq!(left, b"no music");
+        assert_eq!(staged_count(place.path()), 0);
     }
 
     #[tokio::test]

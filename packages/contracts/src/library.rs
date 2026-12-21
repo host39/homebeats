@@ -114,7 +114,7 @@ pub struct SearchResponse {
     pub tracks: Vec<TrackResponse>,
 }
 
-/// `POST /api/v1/media-tickets`: opens the stream and download routes to players that load an
+/// `POST /api/v1/media-tickets`: opens the stream, download, and artwork routes to players that load an
 /// address without headers.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]

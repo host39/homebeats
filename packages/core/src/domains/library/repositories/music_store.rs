@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use jiff::Timestamp;
 
-use crate::domains::library::entities::{AudioFile, TrackPath};
+use crate::domains::library::entities::{Artwork, AudioFile, TagChanges, TrackPath};
 use crate::shared::errors::DomainResult;
 
 /// A music file found on disk.
@@ -27,6 +27,17 @@ pub trait MusicStore: Send + Sync {
     /// Writes the `.lrc` file beside the track.
     async fn write_lyrics(&self, path: &TrackPath, text: &str) -> DomainResult<()>;
     async fn delete_lyrics(&self, path: &TrackPath) -> DomainResult<()>;
+    /// Changes tags inside the file, which keeps its format and everything else in it. Returns
+    /// what the file holds now. Fails with a validation error when it cannot carry tags.
+    async fn write_tags(&self, path: &TrackPath, changes: &TagChanges) -> DomainResult<AudioFile>;
+    /// The cover inside the file, or else the image in its folder.
+    async fn read_artwork(&self, path: &TrackPath) -> DomainResult<Option<Artwork>>;
+    /// Replaces the cover inside the file, or removes it.
+    async fn write_artwork(
+        &self,
+        path: &TrackPath,
+        artwork: Option<&Artwork>,
+    ) -> DomainResult<AudioFile>;
     /// Opens a new upload, outside the listed files until it is placed.
     async fn stage(&self) -> DomainResult<Box<dyn StagedUpload>>;
 }

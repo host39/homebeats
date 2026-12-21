@@ -1,6 +1,6 @@
 [package]
 name = "homebeats-media"
-description = "The music folder on disk: listing, reading tags, receiving uploads."
+description = "The music folder on disk: listing, reading and editing tags and covers, receiving uploads."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,10 +14,11 @@ testing = []
 [dependencies]
 async-trait = { workspace = true }
 homebeats-core = { workspace = true }
+image = { workspace = true }
 jiff = { workspace = true }
 lofty = { workspace = true }
 sha2 = { workspace = true }
-tokio = { workspace = true, features = ["fs", "io-util", "rt"] }
+tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync"] }
 tracing = { workspace = true }
 uuid = { workspace = true, features = ["v7"] }
 

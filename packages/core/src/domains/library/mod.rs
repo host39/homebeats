@@ -15,6 +15,6 @@ pub use crate::domains::library::repositories::{
     StoredFile, TrackQuery, TrackSort,
 };
 pub use crate::domains::library::services::{
-    LibraryService, LyricsService, ScanReport, ScanService, ScanStatus, SearchResults,
-    UploadOutcome, UploadService,
+    EditOutcome, EditService, FailedEdit, LibraryService, LyricsService, MAX_EDITED_TRACKS,
+    ScanReport, ScanService, ScanStatus, SearchResults, UploadOutcome, UploadService,
 };

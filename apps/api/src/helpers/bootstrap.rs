@@ -32,6 +32,7 @@ impl ApiContext {
         })?;
 
         let music = MusicFolder::open(&config.music_dir)?;
+        let catalog = config.catalog()?;
         let db = homebeats_database::create_pool(&config.db);
         migrate::prepare(&db, config.auto_migrate).await?;
         let identity = Identity::start(db.clone(), &config.identity).await?;
@@ -40,6 +41,7 @@ impl ApiContext {
             db: db.clone(),
             identity: identity.clone(),
             music,
+            catalog,
         });
 
         let shutdown = CancellationToken::new();
