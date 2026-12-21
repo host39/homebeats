@@ -14,6 +14,7 @@ Start with the [DotMCP development working agreement](https://github.com/atb00ke
 | Authentication | [RSAuth integration](.claude/rules/rsauth.md) in `apps/api/src/helpers/auth.rs` |
 | Music library | [ADR-006](docs/adr/006-music-library.md): files are the source of truth, `packages/media` touches the folder, `packages/lookup` asks public databases, `packages/security` signs media tickets |
 | Subsonic players | [ADR-009](docs/adr/009-subsonic-players.md) and [supported calls](docs/subsonic.md): the `/rest` adapter in `apps/api/src/routes/subsonic` |
+| Offline downloads | [ADR-010](docs/adr/010-offline-downloads.md): `GET /changes`, and `packages/offline` for the native apps |
 | Database and runtime | [SQLx migrations](.claude/rules/migrations.md), [container deployment](docs/deployment-container.md) and [environment variables](docs/env.md) |
 | Logs and errors | [Structured logging](.claude/rules/structured-logging.md) and [error messages](.claude/skills/dotted-error-messages/SKILL.md) |
 | Web and assets | [Page titles](.claude/rules/document-titles.md), [shared styles](.claude/rules/shared-css-styles.md), [illustrations](.claude/skills/undraw-illustrations/SKILL.md) and [brand assets](.claude/skills/brand-kit/SKILL.md) |

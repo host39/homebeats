@@ -89,6 +89,24 @@ export default {
       ],
     },
     {
+      name: "offline-client-only",
+      severity: "error",
+      comment:
+        "packages/offline runs in the native apps: it talks to the API and never contains the server",
+      from: "homebeats-offline",
+      to: [
+        "homebeats-api",
+        "homebeats-database",
+        "homebeats-lookup",
+        "homebeats-media",
+        "homebeats-middleware",
+        "homebeats-security",
+        "axum",
+        "rsauth",
+        "sqlx",
+      ],
+    },
+    {
       name: "security-no-infrastructure",
       severity: "error",
       comment: "packages/security is pure cryptography: no database, HTTP, or accounts",

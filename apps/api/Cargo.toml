@@ -44,8 +44,11 @@ uuid = { workspace = true }
 [dev-dependencies]
 async-trait = { workspace = true }
 homebeats-media = { workspace = true, features = ["testing"] }
+homebeats-offline = { workspace = true }
 http-body-util = { workspace = true }
+reqwest = { workspace = true }
 rsauth = { workspace = true, features = ["testing"] }
+rustls = { workspace = true }
 sqlx = { workspace = true, features = ["macros", "migrate", "postgres", "runtime-tokio"] }
 tempfile = { workspace = true }
 

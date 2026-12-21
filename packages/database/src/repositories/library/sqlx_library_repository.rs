@@ -2,14 +2,15 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use homebeats_core::{
-    Album, AlbumQuery, Artist, ArtistQuery, DomainError, DomainResult, Folder, Genre, IndexedFile,
-    LibraryRepository, LibrarySummary, PaginatedResult, Track, TrackPath, TrackQuery, fold,
+    Album, AlbumQuery, Artist, ArtistQuery, ChangeCursor, DomainError, DomainResult, Folder, Genre,
+    IndexedFile, LibraryChanges, LibraryRepository, LibrarySummary, PaginatedResult, Track,
+    TrackPath, TrackQuery, fold,
 };
 use jiff_sqlx::ToSqlx;
 use sqlx::{PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
-use crate::repositories::library::queries;
+use crate::repositories::library::queries::{self, TRACK_COLUMNS};
 use crate::repositories::library::rows::{
     AlbumRow, ArtistRow, FileRow, FolderRow, GenreRow, TrackRow, unsigned,
 };
@@ -217,6 +218,65 @@ impl LibraryRepository for SqlxLibraryRepository {
         Ok(known.into_iter().collect())
     }
 
+    async fn changes(
+        &self,
+        since: Option<ChangeCursor>,
+        limit: u32,
+    ) -> DomainResult<LibraryChanges> {
+        let (index_id, newest): (Uuid, i64) =
+            sqlx::query_as("SELECT index_id, revision FROM library_state")
+                .fetch_one(&self.pool)
+                .await
+                .map_err(read_failed)?;
+        // A restored backup can be older than what the client has seen.
+        let since = since
+            .filter(|since| since.index_id == index_id && since.revision <= unsigned(newest))
+            .map(|since| since.revision);
+        let mut rows: Vec<(i64, Uuid, bool)> = sqlx::query_as(
+            "SELECT revision, id, gone FROM (\
+             SELECT revision, id, missing_since IS NOT NULL AS gone FROM tracks \
+             UNION ALL SELECT revision, id, true FROM removed_tracks) AS changes \
+             WHERE revision > $1 AND ($2 OR NOT gone) ORDER BY revision LIMIT $3",
+        )
+        .bind(signed(since.unwrap_or_default()))
+        .bind(since.is_some())
+        .bind(i64::from(limit) + 1)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(read_failed)?;
+        let more = rows.len() > limit as usize;
+        rows.truncate(limit as usize);
+
+        let ids = |gone| -> Vec<Uuid> {
+            let rows = rows.iter().filter(|row| row.2 == gone);
+            rows.map(|row| row.1).collect()
+        };
+        // A track that changes between the two reads comes again with the next changes.
+        let sql = format!(
+            "SELECT {TRACK_COLUMNS} FROM tracks \
+             WHERE id = ANY($1) AND missing_since IS NULL ORDER BY revision"
+        );
+        let tracks: Vec<TrackRow> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+            .bind(ids(false))
+            .fetch_all(&self.pool)
+            .await
+            .map_err(read_failed)?;
+        let revision = rows.last().map(|row| unsigned(row.0)).or(since);
+        Ok(LibraryChanges {
+            tracks: tracks
+                .into_iter()
+                .map(Track::try_from)
+                .collect::<DomainResult<_>>()?,
+            removed: ids(true),
+            cursor: ChangeCursor {
+                index_id,
+                revision: revision.unwrap_or_default(),
+            },
+            more,
+            from_start: since.is_none(),
+        })
+    }
+
     async fn genres(&self) -> DomainResult<Vec<Genre>> {
         let rows: Vec<GenreRow> = sqlx::query_as(
             "SELECT min(genre) AS name, count(DISTINCT album_id) AS album_count, \
@@ -361,6 +421,17 @@ impl LibraryRepository for SqlxLibraryRepository {
         })
     }
 
+    async fn touch(&self, id: Uuid) -> DomainResult<()> {
+        let (mut transaction, revision) = begin(&self.pool).await?;
+        sqlx::query("UPDATE tracks SET revision = $2 WHERE id = $1")
+            .bind(id)
+            .bind(revision)
+            .execute(&mut *transaction)
+            .await
+            .map_err(write_failed)?;
+        transaction.commit().await.map_err(write_failed)
+    }
+
     async fn mark_missing(&self, id: Uuid) -> DomainResult<()> {
         let (mut transaction, revision) = begin(&self.pool).await?;
         sqlx::query("UPDATE tracks SET missing_since = now(), revision = $2 WHERE id = $1")
@@ -390,6 +461,12 @@ impl LibraryRepository for SqlxLibraryRepository {
                 .await
                 .map_err(write_failed)?;
         if let Some((album_id, artist_id)) = deleted {
+            sqlx::query("INSERT INTO removed_tracks (revision, id) VALUES ($1, $2)")
+                .bind(revision)
+                .bind(id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(write_failed)?;
             prune(&mut transaction, album_id, artist_id).await?;
         }
         transaction.commit().await.map_err(write_failed)
@@ -629,5 +706,53 @@ mod tests {
         .await
         .expect("counted");
         assert_eq!(left, 0);
+    }
+
+    #[sqlx::test(migrations = false)]
+    #[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+    async fn clients_follow_every_change(pool: DbPool) {
+        let library = repository(&pool).await;
+        let mut saved = Vec::new();
+        for title in ["A", "B", "C"] {
+            let track = track("Artist", "Album", title);
+            saved.push(library.save(&track).await.expect("saved"));
+        }
+        library.mark_missing(saved[2].id).await.expect("marked");
+
+        let first = library.changes(None, 1).await.expect("changes");
+        assert_eq!(first.tracks, saved[..1]);
+        assert!(first.more && first.from_start);
+        let rest = library.changes(Some(first.cursor), 10).await;
+        let rest = rest.expect("changes");
+        assert_eq!(rest.tracks, saved[1..2]);
+        assert_eq!(rest.removed, [saved[2].id]);
+        assert!(!rest.more && !rest.from_start);
+
+        library.touch(saved[0].id).await.expect("touched");
+        library.delete(saved[1].id).await.expect("deleted");
+        let next = library.changes(Some(rest.cursor), 10).await;
+        let next = next.expect("changes");
+        assert_eq!(next.tracks, saved[..1]);
+        assert_eq!(next.removed, [saved[1].id]);
+        let quiet = library.changes(Some(next.cursor), 10).await;
+        let quiet = quiet.expect("changes");
+        assert!(quiet.tracks.is_empty() && quiet.removed.is_empty());
+        assert_eq!(quiet.cursor, next.cursor);
+
+        for unknown in [
+            ChangeCursor {
+                index_id: Uuid::now_v7(),
+                ..next.cursor
+            },
+            ChangeCursor {
+                revision: next.cursor.revision + 1,
+                ..next.cursor
+            },
+        ] {
+            let again = library.changes(Some(unknown), 10).await;
+            let again = again.expect("changes");
+            assert!(again.from_start);
+            assert_eq!(again.tracks, saved[..1]);
+        }
     }
 }

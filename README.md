@@ -89,7 +89,8 @@ See [local checks](CLAUDE.md#local-checks) for Postgres and Bruno integration te
 | `packages/lookup` | `homebeats-lookup` | Suggestions from MusicBrainz, the Cover Art Archive, and LRCLIB |
 | `packages/media` | `homebeats-media` | The music folder: listing, reading and editing tags and covers, receiving uploads |
 | `packages/middleware` | `homebeats-middleware` | CORS, deadlines, error handler, request extractors, request id, request logger |
-| `packages/security` | `homebeats-security` | Secret key and signed media tickets |
+| `packages/offline` | `homebeats-offline` | Offline music for the native apps: follows changes, keeps the chosen files |
+| `packages/security` | `homebeats-security` | Secret key, signed media tickets, sealed player passwords |
 | `packages/logger` | `homebeats-logger` | tracing subscriber (readable locally, JSON elsewhere) |
 | `packages/contracts` | `homebeats-contracts` + `@homebeats/contracts` | Shared DTOs: OpenAPI schemas, TypeScript bindings, Zod schemas |
 
@@ -112,6 +113,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Playlists and lyrics**: [docs/adr/007-playlists-and-lyrics.md](./docs/adr/007-playlists-and-lyrics.md) (sync, M3U, LRC)
 - **Tags, covers, and lookups**: [docs/adr/008-tags-artwork-and-lookups.md](./docs/adr/008-tags-artwork-and-lookups.md) (edits inside the files, MusicBrainz, LRCLIB)
 - **Subsonic players**: [docs/subsonic.md](./docs/subsonic.md) (connecting other players, supported calls)
+- **Offline downloads**: [docs/adr/010-offline-downloads.md](./docs/adr/010-offline-downloads.md) (following changes, copies on devices)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS

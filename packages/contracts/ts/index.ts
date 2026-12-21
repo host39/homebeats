@@ -4,6 +4,7 @@
 
 import type { AlbumResponse } from "@contracts/generated/AlbumResponse";
 import type { ArtistResponse } from "@contracts/generated/ArtistResponse";
+import type { ChangesResponse } from "@contracts/generated/ChangesResponse";
 import type { EditedTracksResponse } from "@contracts/generated/EditedTracksResponse";
 import type { ErrorResponse } from "@contracts/generated/ErrorResponse";
 import type { FailedEditResponse } from "@contracts/generated/FailedEditResponse";
@@ -33,6 +34,7 @@ export type { AddPlaylistTracksRequest } from "@contracts/generated/AddPlaylistT
 export type { AlbumOrder } from "@contracts/generated/AlbumOrder";
 export type { AlbumResponse } from "@contracts/generated/AlbumResponse";
 export type { ArtistResponse } from "@contracts/generated/ArtistResponse";
+export type { ChangesResponse } from "@contracts/generated/ChangesResponse";
 export type { CreatePlaylistRequest } from "@contracts/generated/CreatePlaylistRequest";
 export type { DetailsResponse } from "@contracts/generated/DetailsResponse";
 export type { EditedTracksResponse } from "@contracts/generated/EditedTracksResponse";
@@ -149,8 +151,17 @@ export const trackResponseSchema = z.object({
   size: count,
   path: z.string(),
   addedAt: z.string(),
+  modifiedAt: z.string(),
   changeable: z.boolean(),
 }) satisfies z.ZodType<TrackResponse>;
+
+export const changesResponseSchema = z.object({
+  tracks: z.array(trackResponseSchema),
+  removed: z.array(z.string()),
+  cursor: z.string(),
+  more: z.boolean(),
+  fromStart: z.boolean(),
+}) satisfies z.ZodType<ChangesResponse>;
 
 export const genreResponseSchema = z.object({
   name: z.string(),

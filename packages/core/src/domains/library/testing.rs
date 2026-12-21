@@ -11,9 +11,9 @@ use uuid::Uuid;
 
 use crate::domains::library::{
     Album, AlbumQuery, Artist, ArtistQuery, Artwork, AudioFile, AudioFormat, AudioProperties,
-    EditService, Folder, Genre, IndexedFile, LibraryRepository, LibraryService, LibrarySummary,
-    MusicStore, ScanService, StagedUpload, StoredFile, TagChanges, Track, TrackPath, TrackQuery,
-    TrackTags, UploadOutcome, UploadService,
+    ChangeCursor, EditService, Folder, Genre, IndexedFile, LibraryChanges, LibraryRepository,
+    LibraryService, LibrarySummary, MusicStore, ScanService, StagedUpload, StoredFile, TagChanges,
+    Track, TrackPath, TrackQuery, TrackTags, UploadOutcome, UploadService,
 };
 use crate::shared::errors::{DomainError, DomainResult};
 use crate::shared::types::{Actor, PaginatedResult, UserId};
@@ -256,6 +256,24 @@ impl LibraryRepository for MemoryLibrary {
             .collect())
     }
 
+    async fn changes(
+        &self,
+        _since: Option<ChangeCursor>,
+        _limit: u32,
+    ) -> DomainResult<LibraryChanges> {
+        let cursor = ChangeCursor {
+            index_id: Uuid::nil(),
+            revision: 0,
+        };
+        Ok(LibraryChanges {
+            tracks: Vec::new(),
+            removed: Vec::new(),
+            cursor,
+            more: false,
+            from_start: true,
+        })
+    }
+
     async fn genres(&self) -> DomainResult<Vec<Genre>> {
         Ok(Vec::new())
     }
@@ -283,6 +301,10 @@ impl LibraryRepository for MemoryLibrary {
         let mut tracks = self.tracks.lock().unwrap();
         tracks.insert(track.id, (track.clone(), false));
         Ok(track.clone())
+    }
+
+    async fn touch(&self, _id: Uuid) -> DomainResult<()> {
+        Ok(())
     }
 
     async fn mark_missing(&self, id: Uuid) -> DomainResult<()> {

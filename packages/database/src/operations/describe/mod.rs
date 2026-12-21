@@ -39,6 +39,11 @@ pub const SCHEMA_TABLES: &[TableDoc] = &[
         omitted_columns: &[],
     },
     TableDoc {
+        name: "removed_tracks",
+        summary: "Deleted tracks, for clients that keep copies",
+        omitted_columns: &[],
+    },
+    TableDoc {
         name: "playlists",
         summary: "Playlists, each with one owner",
         omitted_columns: &[],
