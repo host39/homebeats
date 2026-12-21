@@ -1,0 +1,30 @@
+meta {
+  name: 07-00 MCP Needs a Token
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list"
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.body.code: eq UNAUTHORIZED
+}
+
+docs {
+  **Endpoint:** `POST /mcp`
+
+  **This test verifies:** assistants cannot see the library without a token.
+}

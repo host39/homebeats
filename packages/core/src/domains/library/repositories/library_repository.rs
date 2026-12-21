@@ -57,6 +57,8 @@ pub struct TrackQuery {
     /// Tracks by this artist, and tracks on this artist's albums.
     pub artist_id: Option<Uuid>,
     pub genre: Option<String>,
+    /// First and last year.
+    pub years: Option<(u16, u16)>,
     /// Tracks directly in this folder; an empty path is the music folder itself.
     pub folder: Option<String>,
     pub sort: TrackSort,

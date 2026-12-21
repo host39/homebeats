@@ -65,6 +65,13 @@ fn filter_tracks(query: &mut Query, filter: &TrackQuery) {
             .push_bind(genre.clone())
             .push(")");
     }
+    if let Some((first, last)) = filter.years {
+        query
+            .push(" AND tracks.year BETWEEN ")
+            .push_bind(i32::from(first))
+            .push(" AND ")
+            .push_bind(i32::from(last));
+    }
     if let Some(folder) = &filter.folder {
         query
             .push(" AND tracks.folder = ")

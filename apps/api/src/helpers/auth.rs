@@ -185,6 +185,27 @@ pub async fn guard(State(identity): State<Identity>, request: Request, next: Nex
     enter(caller, request, next).await
 }
 
+/// Whether the caller's token may change things. Set by [`mcp_guard`].
+#[derive(Clone, Copy, Debug)]
+pub struct MayWrite(pub bool);
+
+/// [`guard`] for the MCP route, which gets reads and writes by `POST`: a token that may only read
+/// comes in, and the tools that write check [`MayWrite`].
+pub async fn mcp_guard(
+    State(identity): State<Identity>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    let token = authorization(&request);
+    let writer = identity.verify(token, &Method::POST).await;
+    let (caller, may_write) = match writer {
+        Err(AuthError::Internal { .. }) | Ok(_) => (writer, true),
+        Err(_) => (identity.verify(token, &Method::GET).await, false),
+    };
+    request.extensions_mut().insert(MayWrite(may_write));
+    enter(caller, request, next).await
+}
+
 #[derive(Deserialize)]
 struct TicketQuery {
     ticket: Option<String>,

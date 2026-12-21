@@ -43,6 +43,8 @@ jiff-sqlx = { version = "0.2.2", default-features = false, features = ["postgres
 lofty = "0.26.0"
 # Lookups in MusicBrainz and LRCLIB. TLS is the provider and the bundled roots rsauth already uses:
 # the container image has no system roots.
+# The MCP server (`docs/mcp.md`), on the API's own axum.
+rmcp = { version = "3.14.0", default-features = false, features = ["macros", "server", "transport-streamable-http-server"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "query", "rustls-no-provider", "stream"] }
 rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 webpki-roots = "1.0.12"

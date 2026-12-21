@@ -220,6 +220,7 @@ async fn tracks(
         album_id: optional_id("albumId", query.album_id.as_deref())?,
         artist_id: optional_id("artistId", query.artist_id.as_deref())?,
         genre: query.genre,
+        years: None,
         folder: query.folder,
         sort: match query.order {
             TrackOrder::Album => TrackSort::Album,

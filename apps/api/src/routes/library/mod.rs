@@ -26,7 +26,7 @@ fn page(limit: Option<u32>, offset: Option<u32>) -> DomainResult<PaginationOptio
     })
 }
 
-fn limited(limit: Option<u32>, default: u32, max: u32) -> DomainResult<u32> {
+pub fn limited(limit: Option<u32>, default: u32, max: u32) -> DomainResult<u32> {
     let limit = limit.unwrap_or(default);
     if (1..=max).contains(&limit) {
         return Ok(limit);
@@ -36,7 +36,7 @@ fn limited(limit: Option<u32>, default: u32, max: u32) -> DomainResult<u32> {
 
 /// Finishes a change to files even when the client leaves or the request's deadline passes, so
 /// that a file and its index entry never part.
-async fn finish<T: Send + 'static>(
+pub async fn finish<T: Send + 'static>(
     work: impl Future<Output = DomainResult<T>> + Send + 'static,
 ) -> DomainResult<T> {
     tokio::spawn(work)
