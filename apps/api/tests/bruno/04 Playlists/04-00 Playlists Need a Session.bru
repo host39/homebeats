@@ -1,0 +1,22 @@
+meta {
+  name: 04-00 Playlists Need a Session
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/playlists
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.body.code: eq UNAUTHORIZED
+}
+
+docs {
+  **Endpoint:** `GET /api/v1/playlists`
+
+  **This test verifies:** playlists are refused without a token.
+}

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use async_trait::async_trait;
 use homebeats_core::{
     Album, AlbumQuery, Artist, ArtistQuery, DomainError, DomainResult, Folder, Genre, IndexedFile,
@@ -41,7 +43,7 @@ fn number(value: Option<u32>) -> Option<i32> {
 }
 
 /// Starts a change: takes the next revision, which other writers wait for.
-async fn begin(pool: &DbPool) -> DomainResult<(Transaction<'static, Postgres>, i64)> {
+pub async fn begin(pool: &DbPool) -> DomainResult<(Transaction<'static, Postgres>, i64)> {
     let mut transaction = pool.begin().await.map_err(write_failed)?;
     let revision =
         sqlx::query_scalar("UPDATE library_state SET revision = revision + 1 RETURNING revision")
@@ -206,6 +208,15 @@ impl LibraryRepository for SqlxLibraryRepository {
         row.map(Track::try_from).transpose()
     }
 
+    async fn known_tracks(&self, ids: &[Uuid]) -> DomainResult<HashSet<Uuid>> {
+        let known: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tracks WHERE id = ANY($1)")
+            .bind(ids)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(read_failed)?;
+        Ok(known.into_iter().collect())
+    }
+
     async fn genres(&self) -> DomainResult<Vec<Genre>> {
         let rows: Vec<GenreRow> = sqlx::query_as(
             "SELECT min(genre) AS name, count(DISTINCT album_id) AS album_count, \
@@ -362,7 +373,16 @@ impl LibraryRepository for SqlxLibraryRepository {
     }
 
     async fn delete(&self, id: Uuid) -> DomainResult<()> {
-        let (mut transaction, _) = begin(&self.pool).await?;
+        let (mut transaction, revision) = begin(&self.pool).await?;
+        sqlx::query(
+            "UPDATE playlists SET revision = $2 WHERE id IN \
+             (SELECT playlist_id FROM playlist_entries WHERE track_id = $1)",
+        )
+        .bind(id)
+        .bind(revision)
+        .execute(&mut *transaction)
+        .await
+        .map_err(write_failed)?;
         let deleted: Option<(Uuid, Uuid)> =
             sqlx::query_as("DELETE FROM tracks WHERE id = $1 RETURNING album_id, artist_id")
                 .bind(id)

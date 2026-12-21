@@ -4,6 +4,7 @@
 pub mod docs;
 pub mod health;
 pub mod library;
+pub mod playlists;
 
 use axum::middleware::{from_fn, from_fn_with_state};
 use homebeats_contracts::ErrorResponse;
@@ -25,6 +26,7 @@ use crate::helpers::auth::{Identity, guard, media_guard};
     tags(
         (name = "health", description = "Liveness and readiness checks"),
         (name = "library", description = "The shared music library"),
+        (name = "playlists", description = "Playlists of the signed-in person"),
         (name = "media", description = "Audio files and the tickets that open them")
     ),
     components(schemas(ErrorResponse))
@@ -35,6 +37,7 @@ pub struct ApiDoc;
 pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppState> {
     let signed_in = library::router()
         .merge(library::ticket_router())
+        .merge(playlists::router())
         .route_layer(from_fn_with_state(identity.clone(), guard));
     let media = library::media_router().route_layer(from_fn_with_state(
         (identity.clone(), tickets.clone()),

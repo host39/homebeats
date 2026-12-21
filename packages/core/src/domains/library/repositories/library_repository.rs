@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use async_trait::async_trait;
 use jiff::Timestamp;
 use uuid::Uuid;
@@ -81,6 +83,8 @@ pub trait LibraryRepository: Send + Sync {
     async fn album(&self, id: Uuid) -> DomainResult<Option<Album>>;
     async fn tracks(&self, query: &TrackQuery) -> DomainResult<PaginatedResult<Track>>;
     async fn track(&self, id: Uuid) -> DomainResult<Option<Track>>;
+    /// Which of these tracks exist, whether or not their file is there.
+    async fn known_tracks(&self, ids: &[Uuid]) -> DomainResult<HashSet<Uuid>>;
     async fn genres(&self) -> DomainResult<Vec<Genre>>;
     /// The folders directly below `parent`; an empty path is the music folder itself.
     async fn folders(&self, parent: &str) -> DomainResult<Vec<Folder>>;

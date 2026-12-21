@@ -11,9 +11,12 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::middleware::from_fn;
-use homebeats_core::{LibraryRepository, LibraryService, MusicStore, ScanService, UploadService};
+use homebeats_core::{
+    LibraryRepository, LibraryService, LyricsService, MusicStore, PlaylistService, ScanService,
+    UploadService,
+};
 use homebeats_database::DbPool;
-use homebeats_database::repositories::SqlxLibraryRepository;
+use homebeats_database::repositories::{SqlxLibraryRepository, SqlxPlaylistRepository};
 use homebeats_media::MusicFolder;
 use homebeats_middleware::{
     CorsOptions, cors, not_found, request_id, request_logger, security_headers,
@@ -60,6 +63,15 @@ pub fn create_app(dependencies: AppDependencies) -> App {
             Arc::clone(&library),
             Arc::clone(&store),
             Arc::clone(&changes),
+        )),
+        lyrics: Arc::new(LyricsService::new(
+            Arc::clone(&library),
+            Arc::clone(&store),
+            Arc::clone(&changes),
+        )),
+        playlists: Arc::new(PlaylistService::new(
+            Arc::new(SqlxPlaylistRepository::new(db.clone())),
+            Arc::clone(&library),
         )),
         scans: Arc::new(ScanService::new(
             Arc::clone(&library),

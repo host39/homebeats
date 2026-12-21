@@ -38,4 +38,14 @@ pub const SCHEMA_TABLES: &[TableDoc] = &[
         summary: "Music files and their tags",
         omitted_columns: &[],
     },
+    TableDoc {
+        name: "playlists",
+        summary: "Playlists, each with one owner",
+        omitted_columns: &[],
+    },
+    TableDoc {
+        name: "playlist_entries",
+        summary: "The tracks of the playlists in order",
+        omitted_columns: &[],
+    },
 ];

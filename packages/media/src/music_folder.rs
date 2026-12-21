@@ -4,13 +4,15 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use homebeats_core::{
-    AudioFile, AudioFormat, DomainError, DomainResult, MusicStore, StagedUpload, StoredFile,
-    TrackPath,
+    AudioFile, AudioFormat, DomainError, DomainResult, MAX_LYRICS_BYTES, MusicStore, StagedUpload,
+    StoredFile, TrackPath,
 };
 use uuid::Uuid;
 
 use crate::upload::FolderUpload;
 use crate::{blocking, tags};
+
+const LYRICS_EXTENSION: &str = "lrc";
 
 /// Uploads arrive here, on the same disk as the music so that placing one is a rename. The
 /// leading dot keeps the folder out of scans.
@@ -40,6 +42,11 @@ impl MusicFolder {
     pub fn locate(&self, path: &TrackPath) -> PathBuf {
         self.root.join(path.as_str())
     }
+
+    fn staging_path(&self) -> PathBuf {
+        let name = format!("{}.part", Uuid::now_v7());
+        self.root.join(STAGING_FOLDER).join(name)
+    }
 }
 
 #[async_trait]
@@ -66,16 +73,53 @@ impl MusicStore for MusicFolder {
     async fn delete(&self, path: &TrackPath) -> DomainResult<()> {
         let (root, file) = (self.root.clone(), self.locate(path));
         blocking(move || {
-            delete(&root, &file)
+            remove(&file.with_extension(LYRICS_EXTENSION))
+                .and_then(|()| delete(&root, &file))
                 .map_err(|error| DomainError::internal("media.file.delete.failed", error))
         })
         .await
     }
 
+    async fn read_lyrics(&self, path: &TrackPath) -> DomainResult<Option<String>> {
+        let file = self.locate(path);
+        blocking(move || {
+            let sidecar = sidecar(&file.with_extension(LYRICS_EXTENSION))
+                .map_err(|error| DomainError::internal("media.lyrics.read.failed", error))?;
+            match sidecar {
+                Some(text) => Ok(Some(text)),
+                None => tags::lyrics(&file),
+            }
+        })
+        .await
+    }
+
+    async fn write_lyrics(&self, path: &TrackPath, text: &str) -> DomainResult<()> {
+        let file = self.locate(path).with_extension(LYRICS_EXTENSION);
+        let staged = self.staging_path();
+        let text = text.to_owned();
+        blocking(move || {
+            // The rename replaces a whole file or nothing, and never writes through a link.
+            fs::write(&staged, text)
+                .and_then(|()| fs::rename(&staged, &file))
+                .map_err(|error| {
+                    let _ = fs::remove_file(&staged);
+                    DomainError::internal("media.lyrics.write.failed", error)
+                })
+        })
+        .await
+    }
+
+    async fn delete_lyrics(&self, path: &TrackPath) -> DomainResult<()> {
+        let file = self.locate(path).with_extension(LYRICS_EXTENSION);
+        blocking(move || {
+            remove(&file)
+                .map_err(|error| DomainError::internal("media.lyrics.delete.failed", error))
+        })
+        .await
+    }
+
     async fn stage(&self) -> DomainResult<Box<dyn StagedUpload>> {
-        let name = format!("{}.part", Uuid::now_v7());
-        let path = self.root.join(STAGING_FOLDER).join(name);
-        let upload = FolderUpload::create(self.root.clone(), path)
+        let upload = FolderUpload::create(self.root.clone(), self.staging_path())
             .await
             .map_err(|error| DomainError::internal("media.upload.create.failed", error))?;
         Ok(Box::new(upload))
@@ -127,13 +171,29 @@ fn list(root: &Path) -> io::Result<Vec<StoredFile>> {
     Ok(files)
 }
 
+/// A lyrics file's text. Links and files too large for lyrics count as none.
+fn sidecar(file: &Path) -> io::Result<Option<String>> {
+    match fs::symlink_metadata(file) {
+        Ok(metadata) if metadata.is_file() && metadata.len() <= MAX_LYRICS_BYTES as u64 => {
+            let bytes = fs::read(file)?;
+            Ok(Some(String::from_utf8_lossy(&bytes).into_owned()))
+        }
+        Ok(_) => Ok(None),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn remove(file: &Path) -> io::Result<()> {
+    match fs::remove_file(file) {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
 /// Deletes the file, and the folders it leaves empty.
 fn delete(root: &Path, file: &Path) -> io::Result<()> {
-    match fs::remove_file(file) {
-        Ok(()) => {}
-        Err(error) if error.kind() == ErrorKind::NotFound => {}
-        Err(error) => return Err(error),
-    }
+    remove(file)?;
     let folders = file
         .ancestors()
         .skip(1)
@@ -152,7 +212,6 @@ mod tests {
     use super::*;
     use crate::testing::wav;
 
-    /// One second of silence as WAV, with a title when given.
     fn path(text: &str) -> TrackPath {
         TrackPath::new(text).expect("valid path")
     }
@@ -205,6 +264,24 @@ mod tests {
         assert_eq!(file.properties.format, AudioFormat::Wav);
         assert_eq!(file.properties.duration_ms, 1000);
         assert_eq!(file.fingerprint.len(), 32);
+    }
+
+    #[tokio::test]
+    async fn lyrics_live_beside_the_track() {
+        let (place, music) = folder();
+        fs::create_dir(place.path().join("a")).expect("folder");
+        fs::write(place.path().join("a/song.wav"), wav(None)).expect("file");
+        let song = path("a/song.wav");
+        assert_eq!(music.read_lyrics(&song).await.expect("read"), None);
+        music.write_lyrics(&song, "La la").await.expect("written");
+        let file = place.path().join("a/song.lrc");
+        assert_eq!(fs::read_to_string(&file).expect("a file"), "La la");
+        assert_eq!(
+            music.read_lyrics(&song).await.expect("read").as_deref(),
+            Some("La la")
+        );
+        music.delete(&song).await.expect("deleted");
+        assert!(!place.path().join("a").exists(), "the lyrics go too");
     }
 
     #[tokio::test]

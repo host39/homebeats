@@ -1,9 +1,9 @@
 use homebeats_contracts::{
     AlbumResponse, ArtistResponse, FolderResponse, GenreResponse, LibraryResponse, ListResponse,
-    ScanResponse, SearchResponse, TrackResponse,
+    LyricLineResponse, LyricsResponse, ScanResponse, SearchResponse, TrackResponse,
 };
 use homebeats_core::{
-    Actor, Album, Artist, Folder, Genre, LibrarySummary, PaginatedResult, ScanStatus,
+    Actor, Album, Artist, Folder, Genre, LibrarySummary, Lyrics, PaginatedResult, ScanStatus,
     SearchResults, Track,
 };
 use jiff::Timestamp;
@@ -16,6 +16,27 @@ pub fn list<T, R>(result: PaginatedResult<T>, serialize: impl Fn(T) -> R) -> Lis
     ListResponse {
         items: result.items.into_iter().map(serialize).collect(),
         total: result.total,
+    }
+}
+
+/// A list that is always sent whole.
+pub fn whole<T, R>(items: Vec<T>, serialize: impl Fn(T) -> R) -> ListResponse<R> {
+    let total = u64::try_from(items.len()).unwrap_or(u64::MAX);
+    list(PaginatedResult { items, total }, serialize)
+}
+
+pub fn lyrics(lyrics: &Lyrics) -> LyricsResponse {
+    LyricsResponse {
+        synced: lyrics.is_synced(),
+        lines: lyrics
+            .lines()
+            .iter()
+            .map(|line| LyricLineResponse {
+                start_ms: line.start_ms,
+                text: line.text.clone(),
+            })
+            .collect(),
+        text: lyrics.text().to_owned(),
     }
 }
 

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use homebeats_core::{LibraryService, ScanService, UploadService};
+use homebeats_core::{LibraryService, LyricsService, PlaylistService, ScanService, UploadService};
 use homebeats_database::DbPool;
 use homebeats_media::MusicFolder;
 use homebeats_security::MediaTickets;
@@ -14,6 +14,8 @@ pub struct AppState {
     pub config: Arc<AppConfig>,
     pub db: DbPool,
     pub library: Arc<LibraryService>,
+    pub lyrics: Arc<LyricsService>,
+    pub playlists: Arc<PlaylistService>,
     pub scans: Arc<ScanService>,
     pub uploads: Arc<UploadService>,
     /// Bounds how many uploads are received at once.

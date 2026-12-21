@@ -221,3 +221,31 @@ pub struct UploadTrackQuery {
     /// The file's name on the device. It titles a file without a title tag.
     pub file_name: String,
 }
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct LyricLineResponse {
+    /// When the line is sung; `null` in plain lyrics.
+    pub start_ms: Option<u64>,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsResponse {
+    /// Whether the lines carry times.
+    pub synced: bool,
+    pub lines: Vec<LyricLineResponse>,
+    /// The LRC text, for editing.
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SaveLyricsRequest {
+    /// LRC, or plain text without times.
+    pub text: String,
+}
