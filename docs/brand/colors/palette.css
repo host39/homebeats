@@ -3,23 +3,23 @@
    Contrast (WCAG 2.x) checked for every text pair; see the brand kit page. */
 :root {
   color-scheme: light dark;
-  --beats-canvas:        light-dark(#F7F5F0, #161D23);
-  --beats-surface:       light-dark(#FFFFFF, #1E272F);
-  --beats-line:          light-dark(#DCE3E8, #33404B);
-  --beats-fg:            light-dark(#23303A, #EEF1F3); /* 12.4:1 / 15.0:1 */
-  --beats-muted:         light-dark(#56636E, #A7B3BC); /* 5.7:1 / 8.0:1 */
-  --beats-accent:        light-dark(#E07A5F, #E8876C); /* the beat: shapes, progress, now-playing bar */
-  --beats-accent-strong: light-dark(#A84F33, #E8876C); /* button fills */
-  --beats-on-accent:     light-dark(#FFFFFF, #161D23); /* 5.5:1 / 6.6:1 on accent-strong */
-  --beats-accent-text:   light-dark(#A84F33, #F2A48C); /* links, active tab: 5.0:1 / 8.5:1 */
-  --beats-ok:            light-dark(#477359, #8CC0A3); /* status text: 5.0:1 / 8.3:1 */
-  --beats-font-heading: 'Outfit', 'Inter', system-ui, sans-serif;
-  --beats-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --beats-canvas: light-dark(#f7f5f0, #161d23);
+  --beats-surface: light-dark(#ffffff, #1e272f);
+  --beats-line: light-dark(#dce3e8, #33404b);
+  --beats-fg: light-dark(#23303a, #eef1f3); /* 12.4:1 / 15.0:1 */
+  --beats-muted: light-dark(#56636e, #a7b3bc); /* 5.7:1 / 8.0:1 */
+  --beats-accent: light-dark(#e07a5f, #e8876c); /* the beat: shapes, progress, now-playing bar */
+  --beats-accent-strong: light-dark(#a84f33, #e8876c); /* button fills */
+  --beats-on-accent: light-dark(#ffffff, #161d23); /* 5.5:1 / 6.6:1 on accent-strong */
+  --beats-accent-text: light-dark(#a84f33, #f2a48c); /* links, active tab: 5.0:1 / 8.5:1 */
+  --beats-ok: light-dark(#477359, #8cc0a3); /* status text: 5.0:1 / 8.3:1 */
+  --beats-font-heading: "Outfit", "Inter", system-ui, sans-serif;
+  --beats-font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Logo only (the record) */
-  --beats-logo-tile: #F7F5F0;        /* light icon tile, with a #DCE3E8 edge */
-  --beats-logo-tile-dark: #23303A;   /* dark icon tile; #2E3C47 on dark canvases */
-  --beats-logo-ring: #23303A;        /* #F7F5F0 on the dark tile */
-  --beats-logo-groove: #9AA6AF;      /* #7C8B96 on the dark tile */
-  --beats-logo-label: #E07A5F;
+  --beats-logo-tile: #f7f5f0; /* light icon tile, with a #DCE3E8 edge */
+  --beats-logo-tile-dark: #23303a; /* dark icon tile; #2E3C47 on dark canvases */
+  --beats-logo-ring: #23303a; /* #F7F5F0 on the dark tile */
+  --beats-logo-groove: #9aa6af; /* #7C8B96 on the dark tile */
+  --beats-logo-label: #e07a5f;
 }

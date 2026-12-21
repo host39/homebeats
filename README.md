@@ -4,18 +4,113 @@
 
 <img src="docs/brand/logo/svg/beats-icon.svg" width="88" height="88" alt="" />
 
-# beats
+# Homebeats
 
-[![Status](https://img.shields.io/badge/status-planning-lightgrey)](https://github.com/host39/homebeats/issues)
+[![Status](https://img.shields.io/badge/status-in%20development-lightgrey)](https://github.com/host39/homebeats/issues)
 
 </div>
 
-Your music library, on a server you run. beats streams your own files to web, Android, iOS and desktop clients, with offline playback, synced playlists, artwork, metadata and lyrics management, Subsonic-compatible access, and MCP tools for assistant-built playlists.
+Your music library, on a server you run. Homebeats streams your own files to web, Android, iOS and desktop clients, with offline playback, synced playlists, artwork, metadata and lyrics management, Subsonic-compatible access, and MCP tools for assistant-built playlists.
 
-## Status
+In development. The server comes first, then the clients. The roadmap is the [GitHub issues](https://github.com/host39/homebeats/issues), and [requirements coverage](./docs/product/coverage.md) maps each requirement to one. The project started from the shared [Rust template](https://github.com/atb00ker/template-rust-init).
 
-Planning. The roadmap is the [GitHub issues](https://github.com/host39/homebeats/issues).
+---
 
-## Brand
+## Prerequisites
 
-The logo, icons, colours and social images are in [docs/brand](docs/brand/README.md).
+- Rust stable (see `rust-toolchain.toml`; rustup installs it on first build)
+- Node.js 22 (see `.nvmrc`) and pnpm 10
+- Docker (for the local Postgres database)
+- Make (optional, recommended)
+- Optional: [`watchexec`](https://github.com/watchexec/watchexec) (`cargo install --locked watchexec-cli`) to restart the API on change
+
+---
+
+## Quick Start
+
+```bash
+make setup          # install, copy .env.local files, start Postgres, migrate + seed
+make dev            # Postgres, API on :3000 + web on :4000
+```
+
+The API applies pending PostgreSQL migrations before listening. For manual deployment, see [migration settings](./docs/deployment-container.md#migrations).
+
+Open <http://localhost:4000>. The home page calls the API's `/health` endpoint and shows its status. In `local`, the OpenAPI document is at <http://localhost:3000/doc> and Swagger UI at <http://localhost:3000/ui>.
+
+For a single app:
+
+```bash
+make dev-api        # starts Postgres, API only on :3000
+make dev-web        # web only on :4000
+```
+
+---
+
+## Make Commands
+
+| Command | Description |
+| --- | --- |
+| `make install` | Install pnpm and Cargo dependencies |
+| `make update` | Update dependencies within semver ranges |
+| `make update-latest` | Update pnpm dependencies to latest stable; bump Cargo versions in `Cargo.toml` by hand |
+| `make setup` | Install, copy env, start DB, migrate, seed |
+| `make dev` | Start Postgres, then run API + web in parallel |
+| `make dev-api` | Start Postgres, then run the API only |
+| `make dev-web` | Run the web dev server only |
+| `make migrate` | Apply migrations and optional readonly grants |
+| `make seed` | Apply local SQL seed files |
+| `make migrations` | Scaffold a migration pair (`name=create_widgets`) |
+| `make contracts` | Regenerate TypeScript bindings from the Rust contracts |
+| `pnpm db:stop` / `pnpm db:reset` | Stop or reset the Postgres container |
+| `make test` | Rust and TypeScript unit tests |
+| `make check` | Format, lint, type-check, run unit tests, and check dependency boundaries |
+| `make audit` | Dependency advisories, licenses, and sources by `deny.toml`, plus `pnpm audit --prod` (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and the network; the Security workflow runs the same) |
+| `make build` | Release binaries + production web bundle |
+| `make clean` | Wipe build output, dependencies, and the database volume |
+
+Use `make help` to list targets available in this checkout, including optional native builds when present. The individual app READMEs cover their build prerequisites.
+
+After `make update` or `make update-latest`, run `make check` to catch breaking changes. Updates follow the seven-day cooldown in [dependency updates](./docs/dependency-updates.md); pnpm enforces it, Cargo does not.
+
+See [local checks](CLAUDE.md#local-checks) for Postgres and Bruno integration tests.
+
+---
+
+## Package Map
+
+| Path | Package | Responsibility |
+| --- | --- | --- |
+| `apps/api` | `homebeats-api` | axum HTTP server, composition root, OpenAPI routes and manual migration command |
+| `apps/web` | `@homebeats/web` | Rsbuild and React Router SPA |
+| `packages/core` | `homebeats-core` | Domain entities, services, ports, shared errors and types |
+| `packages/database` | `homebeats-database` | Postgres pool, env, migrations, seed, sqlx repositories |
+| `packages/middleware` | `homebeats-middleware` | CORS, auth guard (real authentication: rsauth, [ADR-005](./docs/adr/005-authentication-with-rsauth.md)), error handler, request id, request logger |
+| `packages/logger` | `homebeats-logger` | tracing subscriber (readable locally, JSON elsewhere) |
+| `packages/contracts` | `homebeats-contracts` + `@homebeats/contracts` | Shared DTOs: OpenAPI schemas, TypeScript bindings, Zod schemas |
+
+---
+
+## Environment Variables
+
+See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `apps/api/.env.sample` to `apps/api/.env.local` and `apps/web/.env.example` to `apps/web/.env.local`.
+
+---
+
+## Documentation
+
+- **Architecture**: [docs/adr/001-domain-driven-design.md](./docs/adr/001-domain-driven-design.md) (layering, dependency rules, adding a domain end to end)
+- **Rust backend stack**: [docs/adr/003-rust-backend-stack.md](./docs/adr/003-rust-backend-stack.md)
+- **Contracts shared with the web app**: [docs/adr/004-contracts-and-type-sharing.md](./docs/adr/004-contracts-and-type-sharing.md)
+- **Migrations and seed**: [docs/adr/002-database-migrations-and-seed.md](./docs/adr/002-database-migrations-and-seed.md)
+- **Authentication**: [docs/adr/005-authentication-with-rsauth.md](./docs/adr/005-authentication-with-rsauth.md) (use rsauth, never hand-rolled auth)
+- **Environment variables**: [docs/env.md](./docs/env.md)
+- **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
+- [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS
+- **Shared conventions** (what flows from this template to other repos, and how): [docs/template/README.md](https://github.com/atb00ker/template-rust-init/blob/main/docs/template/README.md)
+- [Agent instructions](./CLAUDE.md) for local commands, hooks, path rules and the shared DotMCP working agreement
+
+---
+
+## License
+
+[PolyForm Noncommercial License 1.0.0](./LICENSE). Noncommercial use, changes, and redistribution are allowed as long as the license terms and the `Required Notice` line travel with the code. Commercial use needs a separate license from the copyright holder.
