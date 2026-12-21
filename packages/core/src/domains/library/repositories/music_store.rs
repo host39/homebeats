@@ -20,7 +20,13 @@ pub trait MusicStore: Send + Sync {
     /// Fails with a validation error for a file that is no readable music.
     async fn read(&self, path: &TrackPath) -> DomainResult<AudioFile>;
     async fn exists(&self, path: &TrackPath) -> DomainResult<bool>;
+    /// Deletes the file and its lyrics.
     async fn delete(&self, path: &TrackPath) -> DomainResult<()>;
+    /// The text of the `.lrc` file beside the track, or else the lyrics in its tags.
+    async fn read_lyrics(&self, path: &TrackPath) -> DomainResult<Option<String>>;
+    /// Writes the `.lrc` file beside the track.
+    async fn write_lyrics(&self, path: &TrackPath, text: &str) -> DomainResult<()>;
+    async fn delete_lyrics(&self, path: &TrackPath) -> DomainResult<()>;
     /// Opens a new upload, outside the listed files until it is placed.
     async fn stage(&self) -> DomainResult<Box<dyn StagedUpload>>;
 }

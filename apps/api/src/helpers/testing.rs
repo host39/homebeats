@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, Bytes};
-use axum::http::header::AUTHORIZATION;
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use homebeats_core::{Environment, LogLevel};
 use homebeats_database::operations::migrate;
@@ -114,6 +114,28 @@ impl TestServer {
             .body(body.into())
             .expect("request");
         send(self.router.clone(), request).await
+    }
+
+    pub async fn call_json(
+        &self,
+        method: Method,
+        uri: &str,
+        token: &str,
+        body: &Value,
+    ) -> TestResponse {
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(AUTHORIZATION, format!("Bearer {token}"))
+            .header(CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .expect("request");
+        send(self.router.clone(), request).await
+    }
+
+    /// Another credential of the account behind `session`, as a second device would have.
+    pub async fn sign_in_again(&self, session: &str) -> String {
+        auth::read_token(&self.identity, session).await
     }
 
     pub async fn get(&self, uri: &str, token: &str) -> TestResponse {

@@ -11,12 +11,18 @@ pub mod envelopes;
 pub mod error;
 pub mod health;
 pub mod library;
+pub mod playlists;
 
 pub use crate::envelopes::{DetailsResponse, ListResponse};
 pub use crate::error::ErrorResponse;
 pub use crate::health::{HealthResponse, ReadyResponse, RootResponse};
 pub use crate::library::{
     AlbumOrder, AlbumResponse, ArtistResponse, FolderResponse, GenreResponse, LibraryResponse,
-    ListAlbumsQuery, ListArtistsQuery, ListFoldersQuery, ListTracksQuery, MediaTicketResponse,
-    ScanResponse, SearchQuery, SearchResponse, TrackOrder, TrackResponse, UploadTrackQuery,
+    ListAlbumsQuery, ListArtistsQuery, ListFoldersQuery, ListTracksQuery, LyricLineResponse,
+    LyricsResponse, MediaTicketResponse, SaveLyricsRequest, ScanResponse, SearchQuery,
+    SearchResponse, TrackOrder, TrackResponse, UploadTrackQuery,
+};
+pub use crate::playlists::{
+    AddPlaylistTracksRequest, CreatePlaylistRequest, ImportPlaylistQuery, ImportedPlaylistResponse,
+    MovePlaylistEntryRequest, PlaylistEntryResponse, PlaylistResponse, RenamePlaylistRequest,
 };

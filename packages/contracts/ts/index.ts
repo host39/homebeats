@@ -8,8 +8,13 @@ import type { ErrorResponse } from "@contracts/generated/ErrorResponse";
 import type { FolderResponse } from "@contracts/generated/FolderResponse";
 import type { GenreResponse } from "@contracts/generated/GenreResponse";
 import type { HealthResponse } from "@contracts/generated/HealthResponse";
+import type { ImportedPlaylistResponse } from "@contracts/generated/ImportedPlaylistResponse";
 import type { LibraryResponse } from "@contracts/generated/LibraryResponse";
+import type { LyricLineResponse } from "@contracts/generated/LyricLineResponse";
+import type { LyricsResponse } from "@contracts/generated/LyricsResponse";
 import type { MediaTicketResponse } from "@contracts/generated/MediaTicketResponse";
+import type { PlaylistEntryResponse } from "@contracts/generated/PlaylistEntryResponse";
+import type { PlaylistResponse } from "@contracts/generated/PlaylistResponse";
 import type { ReadyResponse } from "@contracts/generated/ReadyResponse";
 import type { RootResponse } from "@contracts/generated/RootResponse";
 import type { ScanResponse } from "@contracts/generated/ScanResponse";
@@ -17,19 +22,29 @@ import type { SearchResponse } from "@contracts/generated/SearchResponse";
 import type { TrackResponse } from "@contracts/generated/TrackResponse";
 import { z } from "zod";
 
+export type { AddPlaylistTracksRequest } from "@contracts/generated/AddPlaylistTracksRequest";
 export type { AlbumOrder } from "@contracts/generated/AlbumOrder";
 export type { AlbumResponse } from "@contracts/generated/AlbumResponse";
 export type { ArtistResponse } from "@contracts/generated/ArtistResponse";
+export type { CreatePlaylistRequest } from "@contracts/generated/CreatePlaylistRequest";
 export type { DetailsResponse } from "@contracts/generated/DetailsResponse";
 export type { ErrorResponse } from "@contracts/generated/ErrorResponse";
 export type { FolderResponse } from "@contracts/generated/FolderResponse";
 export type { GenreResponse } from "@contracts/generated/GenreResponse";
 export type { HealthResponse } from "@contracts/generated/HealthResponse";
+export type { ImportedPlaylistResponse } from "@contracts/generated/ImportedPlaylistResponse";
 export type { LibraryResponse } from "@contracts/generated/LibraryResponse";
 export type { ListResponse } from "@contracts/generated/ListResponse";
+export type { LyricLineResponse } from "@contracts/generated/LyricLineResponse";
+export type { LyricsResponse } from "@contracts/generated/LyricsResponse";
 export type { MediaTicketResponse } from "@contracts/generated/MediaTicketResponse";
+export type { MovePlaylistEntryRequest } from "@contracts/generated/MovePlaylistEntryRequest";
+export type { PlaylistEntryResponse } from "@contracts/generated/PlaylistEntryResponse";
+export type { PlaylistResponse } from "@contracts/generated/PlaylistResponse";
 export type { ReadyResponse } from "@contracts/generated/ReadyResponse";
+export type { RenamePlaylistRequest } from "@contracts/generated/RenamePlaylistRequest";
 export type { RootResponse } from "@contracts/generated/RootResponse";
+export type { SaveLyricsRequest } from "@contracts/generated/SaveLyricsRequest";
 export type { ScanResponse } from "@contracts/generated/ScanResponse";
 export type { SearchResponse } from "@contracts/generated/SearchResponse";
 export type { TrackOrder } from "@contracts/generated/TrackOrder";
@@ -143,6 +158,37 @@ export const mediaTicketResponseSchema = z.object({
   ticket: z.string(),
   expiresAt: z.string(),
 }) satisfies z.ZodType<MediaTicketResponse>;
+
+export const lyricLineResponseSchema = z.object({
+  startMs: count.nullable(),
+  text: z.string(),
+}) satisfies z.ZodType<LyricLineResponse>;
+
+export const lyricsResponseSchema = z.object({
+  synced: z.boolean(),
+  lines: z.array(lyricLineResponseSchema),
+  text: z.string(),
+}) satisfies z.ZodType<LyricsResponse>;
+
+export const playlistResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  revision: count,
+  trackCount: count,
+  durationMs: count,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+}) satisfies z.ZodType<PlaylistResponse>;
+
+export const playlistEntryResponseSchema = z.object({
+  id: z.string(),
+  track: trackResponseSchema,
+}) satisfies z.ZodType<PlaylistEntryResponse>;
+
+export const importedPlaylistResponseSchema = z.object({
+  playlist: playlistResponseSchema,
+  unmatched: z.array(z.string()),
+}) satisfies z.ZodType<ImportedPlaylistResponse>;
 
 /** `{ items, total }` list envelope around `item`. */
 export function listResponseSchema<T extends z.ZodType>(item: T) {

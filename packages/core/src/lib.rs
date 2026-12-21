@@ -12,10 +12,15 @@ pub mod shared;
 // Domains
 pub use crate::domains::library::{
     Album, AlbumQuery, AlbumSort, Artist, ArtistQuery, AudioFile, AudioFormat, AudioProperties,
-    Folder, Genre, IndexedFile, LibraryRepository, LibraryService, LibrarySummary, MusicStore,
-    ScanReport, ScanService, ScanStatus, SearchResults, StagedUpload, StoredFile, Track, TrackPath,
-    TrackQuery, TrackSort, TrackTags, UNKNOWN_ALBUM, UNKNOWN_ARTIST, UploadOutcome, UploadService,
-    VARIOUS_ARTISTS, fold, search_terms,
+    Folder, Genre, IndexedFile, LibraryRepository, LibraryService, LibrarySummary, LyricLine,
+    Lyrics, LyricsService, MAX_LYRICS_BYTES, MusicStore, ScanReport, ScanService, ScanStatus,
+    SearchResults, StagedUpload, StoredFile, Track, TrackPath, TrackQuery, TrackSort, TrackTags,
+    UNKNOWN_ALBUM, UNKNOWN_ARTIST, UploadOutcome, UploadService, VARIOUS_ARTISTS, fold,
+    search_terms,
+};
+pub use crate::domains::playlists::{
+    ImportedPlaylist, MAX_PLAYLIST_TRACKS, Playlist, PlaylistEntry, PlaylistRepository,
+    PlaylistService,
 };
 // Ports (interfaces implemented by adapters in other crates)
 pub use crate::ports::logger::LogLevel;

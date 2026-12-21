@@ -23,28 +23,18 @@ pub fn modified_at(metadata: &std::fs::Metadata) -> io::Result<Timestamp> {
     Timestamp::from_microsecond(modified.as_microsecond()).map_err(io::Error::other)
 }
 
+fn read_failed(error: io::Error) -> DomainError {
+    DomainError::internal("media.file.read.failed", error)
+}
+
 pub fn read(path: &Path) -> DomainResult<AudioFile> {
-    let read_failed = |error: io::Error| DomainError::internal("media.file.read.failed", error);
     let mut file = File::open(path).map_err(read_failed)?;
     let metadata = file.metadata().map_err(read_failed)?;
     let size = metadata.len();
     let fingerprint = fingerprint(&mut file, size).map_err(read_failed)?;
     file.rewind().map_err(read_failed)?;
 
-    let by_name = path
-        .extension()
-        .and_then(FileType::from_ext)
-        .map(|kind| Probe::with_file_type(BufReader::new(&file), kind));
-    let probe = by_name.unwrap_or_else(|| Probe::new(BufReader::new(&file)));
-    let tagged = probe
-        .options(ParseOptions::new().read_cover_art(false))
-        .guess_file_type()
-        .map_err(read_failed)?
-        .read()
-        .map_err(|error| {
-            tracing::debug!(path = %path.display(), error = %error, "media.file.unreadable");
-            DomainError::validation(UNREADABLE)
-        })?;
+    let tagged = probe(path, &file)?;
     let format = format(tagged.file_type()).ok_or_else(|| DomainError::validation(UNREADABLE))?;
     let properties = properties(&tagged, format)?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
@@ -56,6 +46,34 @@ pub fn read(path: &Path) -> DomainResult<AudioFile> {
         size,
         modified_at: modified_at(&metadata).map_err(read_failed)?,
     })
+}
+
+/// The lyrics in the file's own tags.
+pub fn lyrics(path: &Path) -> DomainResult<Option<String>> {
+    let file = File::open(path).map_err(read_failed)?;
+    let tagged = probe(path, &file)?;
+    let lyrics = tagged.tags().iter().find_map(|tag| {
+        tag.get_string(ItemKey::Lyrics)
+            .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
+    });
+    Ok(lyrics.map(str::to_owned))
+}
+
+fn probe(path: &Path, file: &File) -> DomainResult<TaggedFile> {
+    let by_name = path
+        .extension()
+        .and_then(FileType::from_ext)
+        .map(|kind| Probe::with_file_type(BufReader::new(file), kind));
+    let probe = by_name.unwrap_or_else(|| Probe::new(BufReader::new(file)));
+    probe
+        .options(ParseOptions::new().read_cover_art(false))
+        .guess_file_type()
+        .map_err(read_failed)?
+        .read()
+        .map_err(|error| {
+            tracing::debug!(path = %path.display(), error = %error, "media.file.unreadable");
+            DomainError::validation(UNREADABLE)
+        })
 }
 
 fn format(kind: FileType) -> Option<AudioFormat> {

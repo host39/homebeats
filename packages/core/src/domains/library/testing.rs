@@ -1,6 +1,6 @@
 //! In-memory library and music folder for service tests.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex as StateMutex};
 
@@ -111,6 +111,18 @@ impl MusicStore for MemoryStore {
         Ok(())
     }
 
+    async fn read_lyrics(&self, _path: &TrackPath) -> DomainResult<Option<String>> {
+        Ok(None)
+    }
+
+    async fn write_lyrics(&self, _path: &TrackPath, _text: &str) -> DomainResult<()> {
+        Ok(())
+    }
+
+    async fn delete_lyrics(&self, _path: &TrackPath) -> DomainResult<()> {
+        Ok(())
+    }
+
     async fn stage(&self) -> DomainResult<Box<dyn StagedUpload>> {
         Err(DomainError::validation("Tests stage a file themselves."))
     }
@@ -214,6 +226,15 @@ impl LibraryRepository for MemoryLibrary {
             .get(&id)
             .filter(|(_, missing)| !missing)
             .map(|(track, _)| track.clone()))
+    }
+
+    async fn known_tracks(&self, ids: &[Uuid]) -> DomainResult<HashSet<Uuid>> {
+        let tracks = self.tracks.lock().unwrap();
+        Ok(ids
+            .iter()
+            .copied()
+            .filter(|id| tracks.contains_key(id))
+            .collect())
     }
 
     async fn genres(&self) -> DomainResult<Vec<Genre>> {

@@ -249,3 +249,47 @@ async fn refuses_bad_uploads_and_queries(db: DbPool) {
         assert_eq!(response.body["code"], json!("VALIDATION_ERROR"), "{uri}");
     }
 }
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+async fn lyrics_are_kept_as_lrc_beside_the_track(db: DbPool) {
+    let server = TestServer::start(db).await;
+    server.register("alice").await;
+    let uploader = server.register("bob").await;
+    let other = server.register("carol").await;
+    let created = server.upload("Song", &uploader).await;
+    let uri = format!("/api/v1/tracks/{}/lyrics", id(&created.body));
+    let none = server.get(&uri, &other).await;
+    assert_eq!(
+        (none.status, &none.body["data"]),
+        (StatusCode::OK, &Value::Null)
+    );
+
+    let input = json!({"text": "[00:01.50]Hello"});
+    let refused = server.call_json(Method::PUT, &uri, &other, &input).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    let saved = server.call_json(Method::PUT, &uri, &uploader, &input).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    let read = server.get(&uri, &other).await;
+    assert_eq!(
+        read.body["data"],
+        json!({
+            "synced": true,
+            "lines": [{"startMs": 1500, "text": "Hello"}],
+            "text": "[00:01.50]Hello"
+        })
+    );
+    let file = server
+        .folder
+        .path()
+        .join("Unknown Artist/Unknown Album/Song.lrc");
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("an LRC file"),
+        "[00:01.50]Hello\n"
+    );
+    let deleted = server
+        .call(Method::DELETE, &uri, &uploader, Body::empty())
+        .await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    assert!(!file.exists());
+}

@@ -10,8 +10,7 @@ use homebeats_contracts::{
     TrackResponse,
 };
 use homebeats_core::{
-    AlbumQuery, AlbumSort, ArtistQuery, PaginatedResult, ScanService, TrackQuery, TrackSort,
-    search_terms,
+    AlbumQuery, AlbumSort, ArtistQuery, ScanService, TrackQuery, TrackSort, search_terms,
 };
 use homebeats_middleware::{HttpError, PathParams, QueryParams};
 use utoipa_axum::router::OpenApiRouter;
@@ -21,7 +20,7 @@ use uuid::Uuid;
 use crate::config::AppState;
 use crate::helpers::auth::Caller;
 use crate::helpers::library::scan;
-use crate::routes::library::{limited, optional_id, page, serializer};
+use crate::routes::library::{limited, lyrics, optional_id, page, serializer};
 
 const DEFAULT_SEARCH_RESULTS: u32 = 20;
 const MAX_SEARCH_RESULTS: u32 = 100;
@@ -37,6 +36,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(tracks))
         .routes(routes!(track, delete_track))
         .routes(routes!(genres))
+        .merge(lyrics::router())
         .routes(routes!(folders))
         .routes(routes!(search))
 }
@@ -260,7 +260,7 @@ async fn genres(
     State(state): State<AppState>,
 ) -> Result<Json<ListResponse<GenreResponse>>, HttpError> {
     let genres = state.library.genres().await?;
-    Ok(Json(serializer::list(whole(genres), serializer::genre)))
+    Ok(Json(serializer::whole(genres, serializer::genre)))
 }
 
 #[utoipa::path(
@@ -276,7 +276,7 @@ async fn folders(
     QueryParams(query): QueryParams<ListFoldersQuery>,
 ) -> Result<Json<ListResponse<FolderResponse>>, HttpError> {
     let folders = state.library.folders(&query.parent).await?;
-    Ok(Json(serializer::list(whole(folders), serializer::folder)))
+    Ok(Json(serializer::whole(folders, serializer::folder)))
 }
 
 /// Artists, albums, and tracks that contain every word, ignoring case and accents.
@@ -298,9 +298,4 @@ async fn search(
     Ok(Json(DetailsResponse {
         data: serializer::search(actor, results),
     }))
-}
-
-fn whole<T>(items: Vec<T>) -> PaginatedResult<T> {
-    let total = u64::try_from(items.len()).unwrap_or(u64::MAX);
-    PaginatedResult { items, total }
 }

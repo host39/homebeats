@@ -1,8 +1,9 @@
 //! The shared music library: browsing, uploads, and media files.
 
 mod browse;
+mod lyrics;
 mod media;
-mod serializer;
+pub mod serializer;
 mod upload;
 
 pub use crate::routes::library::browse::router;

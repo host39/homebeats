@@ -108,6 +108,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Migrations and seed**: [docs/adr/002-database-migrations-and-seed.md](./docs/adr/002-database-migrations-and-seed.md)
 - **Authentication**: [docs/adr/005-authentication-with-rsauth.md](./docs/adr/005-authentication-with-rsauth.md) (use rsauth, never hand-rolled auth)
 - **Music library**: [docs/adr/006-music-library.md](./docs/adr/006-music-library.md) (folder, scans, uploads, streaming)
+- **Playlists and lyrics**: [docs/adr/007-playlists-and-lyrics.md](./docs/adr/007-playlists-and-lyrics.md) (sync, M3U, LRC)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS

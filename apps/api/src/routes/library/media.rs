@@ -12,7 +12,6 @@ use homebeats_contracts::{DetailsResponse, ErrorResponse, MediaTicketResponse};
 use homebeats_core::{DomainError, Track};
 use homebeats_middleware::{HttpError, PathParams};
 use jiff::Timestamp;
-use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use tower_http::services::ServeFile;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -20,6 +19,7 @@ use uuid::Uuid;
 
 use crate::config::AppState;
 use crate::helpers::auth::Caller;
+use crate::helpers::download::attachment;
 use crate::routes::library::serializer;
 
 /// Routes that also take a media ticket. Creating one is not among them, so a ticket that
@@ -106,9 +106,7 @@ async fn download(
 ) -> Result<Response, HttpError> {
     let track = state.library.track(id).await?;
     let mut response = send(&state, &track, request).await?;
-    let name = utf8_percent_encode(track.path.file_name(), NON_ALPHANUMERIC);
-    let disposition = HeaderValue::from_str(&format!("attachment; filename*=UTF-8''{name}"))
-        .map_err(|error| DomainError::internal("api.media.file-name.invalid", error))?;
+    let disposition = attachment(track.path.file_name())?;
     response
         .headers_mut()
         .insert(CONTENT_DISPOSITION, disposition);
