@@ -24,7 +24,7 @@ homebeats-security = { path = "packages/security" }
 # External crates
 async-trait = "0.1.89"
 axum = "0.8.9"
-base64 = "0.22.1"
+base64 = "0.23.1"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 getrandom = "0.4.3"
 hmac = "0.13.0"
@@ -33,8 +33,8 @@ http-body-util = "0.1.3"
 hyper = "1.13.0"
 hyper-util = "0.1.21"
 # Time. `jiff-sqlx` maps it to `timestamptz`, which sqlx has no feature for.
-jiff = { version = "0.2.46", default-features = false, features = ["std"] }
-jiff-sqlx = { version = "0.2.2", default-features = false, features = ["postgres"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+jiff-sqlx = { version = "1.0.0", default-features = false, features = ["postgres"] }
 lofty = "0.26.0"
 # Sign-in, sessions, roles, and access tokens (docs/adr/005). Pinned by commit until a release tag.
 rsauth = { git = "https://github.com/atb00ker/rsauth", rev = "a9a58dbf7df49645a9029dc4f34cbd503c69746e", default-features = false }
