@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use uuid::Uuid;
 
 use crate::domains::library::entities::{
-    Album, Artist, Folder, Genre, LibrarySummary, Track, TrackPath,
+    Album, Artist, ChangeCursor, Folder, Genre, LibraryChanges, LibrarySummary, Track, TrackPath,
 };
 use crate::shared::errors::DomainResult;
 use crate::shared::types::{PaginatedResult, PaginationOptions, UserId};
@@ -89,6 +89,13 @@ pub trait LibraryRepository: Send + Sync {
     async fn track(&self, id: Uuid) -> DomainResult<Option<Track>>;
     /// Which of these tracks exist, whether or not their file is there.
     async fn known_tracks(&self, ids: &[Uuid]) -> DomainResult<HashSet<Uuid>>;
+    /// The next changes after `since`, at most `limit`. Starts over without a cursor or with one
+    /// of another index.
+    async fn changes(
+        &self,
+        since: Option<ChangeCursor>,
+        limit: u32,
+    ) -> DomainResult<LibraryChanges>;
     async fn genres(&self) -> DomainResult<Vec<Genre>>;
     /// The folders directly below `parent`; an empty path is the music folder itself.
     async fn folders(&self, parent: &str) -> DomainResult<Vec<Folder>>;
@@ -99,6 +106,8 @@ pub trait LibraryRepository: Send + Sync {
     /// Adds or replaces the track, along with the album and artists its tags name. The ids in
     /// `track` other than its own are ignored; the result carries the real ones.
     async fn save(&self, track: &Track) -> DomainResult<Track>;
+    /// Tells clients that something beside the track's file changed, such as its lyrics.
+    async fn touch(&self, id: Uuid) -> DomainResult<()>;
     async fn mark_missing(&self, id: Uuid) -> DomainResult<()>;
     async fn delete(&self, id: Uuid) -> DomainResult<()>;
 }

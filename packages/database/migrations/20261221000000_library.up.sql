@@ -4,6 +4,8 @@
 -- transaction makes writers take turns, so revisions become visible in order.
 CREATE TABLE library_state (
   revision  bigint  NOT NULL DEFAULT 0,
+  -- Tells clients that a rebuilt index starts over.
+  index_id  uuid    NOT NULL DEFAULT gen_random_uuid(),
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton)
 );
 
@@ -60,3 +62,9 @@ CREATE INDEX tracks_artist_id_idx ON tracks (artist_id);
 CREATE INDEX tracks_uploaded_by_idx ON tracks (uploaded_by);
 CREATE INDEX tracks_folder_idx ON tracks (folder);
 CREATE INDEX tracks_fingerprint_idx ON tracks (fingerprint);
+
+-- Deleted tracks, so that clients with a copy hear about them.
+CREATE TABLE removed_tracks (
+  revision bigint PRIMARY KEY,
+  id       uuid   NOT NULL
+);

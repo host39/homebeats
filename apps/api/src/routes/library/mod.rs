@@ -61,4 +61,6 @@ fn optional_id(field: &str, id: Option<&str>) -> DomainResult<Option<Uuid>> {
 }
 
 #[cfg(test)]
+mod offline_tests;
+#[cfg(test)]
 mod tests;

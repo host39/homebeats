@@ -12,12 +12,12 @@ pub mod shared;
 // Domains
 pub use crate::domains::library::{
     Album, AlbumQuery, AlbumSort, Artist, ArtistQuery, Artwork, AudioFile, AudioFormat,
-    AudioProperties, EditOutcome, EditService, FailedEdit, Folder, Genre, ImageFormat, IndexedFile,
-    LibraryRepository, LibraryService, LibrarySummary, LyricLine, Lyrics, LyricsService,
-    MAX_ARTWORK_BYTES, MAX_EDITED_TRACKS, MAX_LYRICS_BYTES, MusicStore, ScanReport, ScanService,
-    ScanStatus, SearchResults, StagedUpload, StoredFile, TagChanges, Track, TrackPath, TrackQuery,
-    TrackSort, TrackTags, UNKNOWN_ALBUM, UNKNOWN_ARTIST, UploadOutcome, UploadService,
-    VARIOUS_ARTISTS, fold, search_terms,
+    AudioProperties, ChangeCursor, EditOutcome, EditService, FailedEdit, Folder, Genre,
+    ImageFormat, IndexedFile, LibraryChanges, LibraryRepository, LibraryService, LibrarySummary,
+    LyricLine, Lyrics, LyricsService, MAX_ARTWORK_BYTES, MAX_EDITED_TRACKS, MAX_LYRICS_BYTES,
+    MusicStore, ScanReport, ScanService, ScanStatus, SearchResults, StagedUpload, StoredFile,
+    TagChanges, Track, TrackPath, TrackQuery, TrackSort, TrackTags, UNKNOWN_ALBUM, UNKNOWN_ARTIST,
+    UploadOutcome, UploadService, VARIOUS_ARTISTS, fold, search_terms,
 };
 pub use crate::domains::lookup::{
     LookupService, LyricsSuggestion, MusicCatalog, RecordingQuery, ReleaseSuggestion, TagSuggestion,

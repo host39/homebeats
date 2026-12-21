@@ -35,7 +35,7 @@ An `<audio>` element and most native players cannot send an `Authorization` head
 
 ### Change Order
 
-`library_state.revision` is one counter that every write increments first in its transaction. Writers take turns on that row, so a client that has seen a revision has seen every change before it. Offline sync builds on it.
+`library_state.revision` is one counter that every write increments first in its transaction. Writers take turns on that row, so a client that has seen a revision has seen every change before it. [Offline sync](./010-offline-downloads.md) builds on it.
 
 ## Consequences
 

@@ -20,6 +20,7 @@ homebeats-logger = { path = "packages/logger" }
 homebeats-lookup = { path = "packages/lookup" }
 homebeats-media = { path = "packages/media" }
 homebeats-middleware = { path = "packages/middleware" }
+homebeats-offline = { path = "packages/offline" }
 homebeats-security = { path = "packages/security" }
 
 # External crates

@@ -1,14 +1,16 @@
 use homebeats_contracts::{
-    AlbumResponse, ArtistResponse, EditedTracksResponse, FailedEditResponse, FolderResponse,
-    GenreResponse, LibraryResponse, ListResponse, LyricLineResponse, LyricsResponse,
-    LyricsSuggestionResponse, ReleaseSuggestionResponse, ScanResponse, SearchResponse,
-    TagSuggestionResponse, TrackResponse,
+    AlbumResponse, ArtistResponse, ChangesResponse, EditedTracksResponse, FailedEditResponse,
+    FolderResponse, GenreResponse, LibraryResponse, ListResponse, LyricLineResponse,
+    LyricsResponse, LyricsSuggestionResponse, ReleaseSuggestionResponse, ScanResponse,
+    SearchResponse, TagSuggestionResponse, TrackResponse,
 };
 use homebeats_core::{
-    Actor, Album, Artist, EditOutcome, Folder, Genre, LibrarySummary, Lyrics, LyricsSuggestion,
-    PaginatedResult, ReleaseSuggestion, ScanStatus, SearchResults, TagSuggestion, Track,
+    Actor, Album, Artist, EditOutcome, Folder, Genre, LibraryChanges, LibrarySummary, Lyrics,
+    LyricsSuggestion, PaginatedResult, ReleaseSuggestion, ScanStatus, SearchResults, TagSuggestion,
+    Track,
 };
 use jiff::Timestamp;
+use uuid::Uuid;
 
 pub fn time(time: Timestamp) -> String {
     format!("{time:.3}")
@@ -164,6 +166,21 @@ pub fn track(actor: Actor, track: Track) -> TrackResponse {
         size: track.size,
         path: track.path.to_string(),
         added_at: time(track.added_at),
+        modified_at: time(track.modified_at),
+    }
+}
+
+pub fn changes(actor: Actor, changes: LibraryChanges) -> ChangesResponse {
+    ChangesResponse {
+        tracks: changes
+            .tracks
+            .into_iter()
+            .map(|changed| track(actor, changed))
+            .collect(),
+        removed: changes.removed.iter().map(Uuid::to_string).collect(),
+        cursor: changes.cursor.to_string(),
+        more: changes.more,
+        from_start: changes.from_start,
     }
 }
 

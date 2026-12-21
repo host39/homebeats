@@ -42,6 +42,7 @@ impl LyricsService {
         let track = self.changeable(actor, id).await?;
         let content = format!("{}\n", lyrics.text());
         self.store.write_lyrics(&track.path, &content).await?;
+        self.library.touch(id).await?;
         Ok(lyrics)
     }
 
@@ -49,7 +50,8 @@ impl LyricsService {
     pub async fn delete(&self, actor: Actor, id: Uuid) -> DomainResult<()> {
         let _change = self.changes.lock().await;
         let track = self.changeable(actor, id).await?;
-        self.store.delete_lyrics(&track.path).await
+        self.store.delete_lyrics(&track.path).await?;
+        self.library.touch(id).await
     }
 
     async fn track(&self, id: Uuid) -> DomainResult<Track> {

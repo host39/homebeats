@@ -4,7 +4,8 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::domains::library::entities::{
-    Album, Artist, Folder, Genre, LibrarySummary, Track, TrackPath, search_terms,
+    Album, Artist, ChangeCursor, Folder, Genre, LibraryChanges, LibrarySummary, Track, TrackPath,
+    search_terms,
 };
 use crate::domains::library::repositories::{
     AlbumQuery, ArtistQuery, LibraryRepository, MusicStore, TrackQuery,
@@ -69,6 +70,14 @@ impl LibraryService {
     pub async fn track(&self, id: Uuid) -> DomainResult<Track> {
         let track = self.library.track(id).await?;
         track.ok_or_else(|| DomainError::not_found("Track", id))
+    }
+
+    pub async fn changes(
+        &self,
+        since: Option<ChangeCursor>,
+        limit: u32,
+    ) -> DomainResult<LibraryChanges> {
+        self.library.changes(since, limit).await
     }
 
     pub async fn genres(&self) -> DomainResult<Vec<Genre>> {

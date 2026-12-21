@@ -10,6 +10,10 @@ size: number,
  */
 path: string, addedAt: string, 
 /**
+ * When the file last changed.
+ */
+modifiedAt: string, 
+/**
  * Whether the caller may edit and delete the track.
  */
 changeable: boolean, };

@@ -82,8 +82,37 @@ pub struct TrackResponse {
     /// The file's place below the music folder, with `/` between folders.
     pub path: String,
     pub added_at: String,
+    /// When the file last changed.
+    pub modified_at: String,
     /// Whether the caller may edit and delete the track.
     pub changeable: bool,
+}
+
+/// `GET /api/v1/changes`: what a client that keeps a copy of the library has missed.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct ChangesResponse {
+    /// New and changed tracks. New lyrics count as a change.
+    pub tracks: Vec<TrackResponse>,
+    /// Ids of tracks that are gone.
+    pub removed: Vec<String>,
+    /// Send as `since` to ask for what comes after these changes.
+    pub cursor: String,
+    /// Whether there are more changes to ask for now.
+    pub more: bool,
+    /// These changes start with an empty library: forget every track known before.
+    pub from_start: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, IntoParams)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+pub struct ListChangesQuery {
+    /// The last cursor; left out for the whole library.
+    pub since: Option<String>,
+    /// 1 to 500, 500 when left out.
+    pub limit: Option<u32>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]

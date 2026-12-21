@@ -4,13 +4,14 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use homebeats_contracts::{
-    AlbumOrder, AlbumResponse, ArtistResponse, DetailsResponse, ErrorResponse, FolderResponse,
-    GenreResponse, LibraryResponse, ListAlbumsQuery, ListArtistsQuery, ListFoldersQuery,
-    ListResponse, ListTracksQuery, ScanResponse, SearchQuery, SearchResponse, TrackOrder,
-    TrackResponse,
+    AlbumOrder, AlbumResponse, ArtistResponse, ChangesResponse, DetailsResponse, ErrorResponse,
+    FolderResponse, GenreResponse, LibraryResponse, ListAlbumsQuery, ListArtistsQuery,
+    ListChangesQuery, ListFoldersQuery, ListResponse, ListTracksQuery, ScanResponse, SearchQuery,
+    SearchResponse, TrackOrder, TrackResponse,
 };
 use homebeats_core::{
-    AlbumQuery, AlbumSort, ArtistQuery, ScanService, TrackQuery, TrackSort, search_terms,
+    AlbumQuery, AlbumSort, ArtistQuery, MAX_PAGE_SIZE, ScanService, TrackQuery, TrackSort,
+    search_terms,
 };
 use homebeats_middleware::{HttpError, PathParams, QueryParams};
 use utoipa_axum::router::OpenApiRouter;
@@ -33,6 +34,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(artist))
         .routes(routes!(albums))
         .routes(routes!(album))
+        .routes(routes!(changes))
         .routes(routes!(tracks))
         .routes(routes!(track, delete_track))
         .routes(routes!(genres))
@@ -172,6 +174,31 @@ async fn album(
     let album = state.library.album(id).await?;
     Ok(Json(DetailsResponse {
         data: serializer::album(album),
+    }))
+}
+
+/// For clients that keep a copy of the library.
+#[utoipa::path(
+    get,
+    path = "/changes",
+    tag = "library",
+    security(("bearerAuth" = [])),
+    params(ListChangesQuery),
+    responses(
+        (status = OK, description = "The next changes in order", body = DetailsResponse<ChangesResponse>),
+        (status = BAD_REQUEST, description = "Not a cursor", body = ErrorResponse)
+    )
+)]
+async fn changes(
+    State(state): State<AppState>,
+    Caller(actor): Caller,
+    QueryParams(query): QueryParams<ListChangesQuery>,
+) -> Result<Json<DetailsResponse<ChangesResponse>>, HttpError> {
+    let since = query.since.as_deref().map(str::parse).transpose()?;
+    let limit = limited(query.limit, MAX_PAGE_SIZE, MAX_PAGE_SIZE)?;
+    let changes = state.library.changes(since, limit).await?;
+    Ok(Json(DetailsResponse {
+        data: serializer::changes(actor, changes),
     }))
 }
 

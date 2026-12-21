@@ -914,13 +914,16 @@ dependencies = [
  "homebeats-lookup",
  "homebeats-media",
  "homebeats-middleware",
+ "homebeats-offline",
  "homebeats-security",
  "http-body-util",
  "hyper",
  "hyper-util",
  "jiff",
  "percent-encoding",
+ "reqwest",
  "rsauth",
+ "rustls",
  "serde",
  "serde_json",
  "sqlx",
@@ -1035,6 +1038,22 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "homebeats-offline"
+version = "0.0.0"
+dependencies = [
+ "futures-util",
+ "homebeats-contracts",
+ "homebeats-core",
+ "jiff",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
