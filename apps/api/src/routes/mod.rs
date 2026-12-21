@@ -4,7 +4,9 @@
 pub mod docs;
 pub mod health;
 pub mod library;
+pub mod players;
 pub mod playlists;
+pub mod subsonic;
 
 use axum::middleware::{from_fn, from_fn_with_state};
 use homebeats_contracts::ErrorResponse;
@@ -28,6 +30,7 @@ use crate::helpers::auth::{Identity, guard, media_guard};
         (name = "library", description = "The shared music library"),
         (name = "playlists", description = "Playlists of the signed-in person"),
         (name = "lookups", description = "Suggestions from public music databases"),
+        (name = "players", description = "Passwords for players that speak the Subsonic protocol"),
         (name = "media", description = "Audio files, covers, and the tickets that open them")
     ),
     components(schemas(ErrorResponse))
@@ -38,6 +41,7 @@ pub struct ApiDoc;
 pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppState> {
     let signed_in = library::router()
         .merge(library::ticket_router())
+        .merge(players::router())
         .merge(playlists::router())
         .route_layer(from_fn_with_state(identity.clone(), guard));
     let media = library::media_router()
@@ -54,6 +58,7 @@ pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppS
         .merge(health::router())
         .nest("/api", identity.router())
         .nest("/api/v1", signed_in.merge(media))
+        .nest("/rest", subsonic::router())
         .layer(from_fn(deadline))
         .nest("/api/v1", uploads)
 }

@@ -23,7 +23,9 @@ pub enum AlbumSort {
     Title,
     Artist,
     Added,
+    /// Newest first.
     Year,
+    Oldest,
     Random,
 }
 
@@ -32,6 +34,8 @@ pub struct AlbumQuery {
     pub terms: Vec<String>,
     pub artist_id: Option<Uuid>,
     pub genre: Option<String>,
+    /// First and last year.
+    pub years: Option<(u16, u16)>,
     pub sort: AlbumSort,
     pub page: PaginationOptions,
 }

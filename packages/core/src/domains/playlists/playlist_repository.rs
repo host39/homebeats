@@ -17,6 +17,8 @@ pub trait PlaylistRepository: Send + Sync {
     async fn rename(&self, owner: UserId, id: Uuid, name: &str) -> DomainResult<bool>;
     /// Adds the tracks at the end.
     async fn append(&self, owner: UserId, id: Uuid, tracks: &[Uuid]) -> DomainResult<bool>;
+    /// Puts these tracks in place of all entries.
+    async fn replace(&self, owner: UserId, id: Uuid, tracks: &[Uuid]) -> DomainResult<bool>;
     async fn remove(&self, owner: UserId, id: Uuid, entry: Uuid) -> DomainResult<bool>;
     /// Puts the entry in front of `before`, or at the end. `false` when either is not there.
     async fn move_entry(

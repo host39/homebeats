@@ -16,6 +16,8 @@ import type { LyricLineResponse } from "@contracts/generated/LyricLineResponse";
 import type { LyricsResponse } from "@contracts/generated/LyricsResponse";
 import type { LyricsSuggestionResponse } from "@contracts/generated/LyricsSuggestionResponse";
 import type { MediaTicketResponse } from "@contracts/generated/MediaTicketResponse";
+import type { NewPlayerPasswordResponse } from "@contracts/generated/NewPlayerPasswordResponse";
+import type { PlayerPasswordResponse } from "@contracts/generated/PlayerPasswordResponse";
 import type { PlaylistEntryResponse } from "@contracts/generated/PlaylistEntryResponse";
 import type { PlaylistResponse } from "@contracts/generated/PlaylistResponse";
 import type { ReadyResponse } from "@contracts/generated/ReadyResponse";
@@ -48,6 +50,8 @@ export type { LyricsResponse } from "@contracts/generated/LyricsResponse";
 export type { LyricsSuggestionResponse } from "@contracts/generated/LyricsSuggestionResponse";
 export type { MediaTicketResponse } from "@contracts/generated/MediaTicketResponse";
 export type { MovePlaylistEntryRequest } from "@contracts/generated/MovePlaylistEntryRequest";
+export type { NewPlayerPasswordResponse } from "@contracts/generated/NewPlayerPasswordResponse";
+export type { PlayerPasswordResponse } from "@contracts/generated/PlayerPasswordResponse";
 export type { PlaylistEntryResponse } from "@contracts/generated/PlaylistEntryResponse";
 export type { PlaylistResponse } from "@contracts/generated/PlaylistResponse";
 export type { ReadyResponse } from "@contracts/generated/ReadyResponse";
@@ -240,6 +244,15 @@ export const importedPlaylistResponseSchema = z.object({
   playlist: playlistResponseSchema,
   unmatched: z.array(z.string()),
 }) satisfies z.ZodType<ImportedPlaylistResponse>;
+
+export const playerPasswordResponseSchema = z.object({
+  username: z.string(),
+  createdAt: z.string(),
+}) satisfies z.ZodType<PlayerPasswordResponse>;
+
+export const newPlayerPasswordResponseSchema = playerPasswordResponseSchema.extend({
+  password: z.string(),
+}) satisfies z.ZodType<NewPlayerPasswordResponse>;
 
 /** `{ items, total }` list envelope around `item`. */
 export function listResponseSchema<T extends z.ZodType>(item: T) {

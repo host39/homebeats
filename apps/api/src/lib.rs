@@ -13,15 +13,17 @@ use axum::Router;
 use axum::middleware::from_fn;
 use homebeats_core::{
     EditService, LibraryRepository, LibraryService, LookupService, LyricsService, MusicCatalog,
-    MusicStore, PlaylistService, ScanService, UploadService,
+    MusicStore, PlayerService, PlaylistService, ScanService, UploadService,
 };
 use homebeats_database::DbPool;
-use homebeats_database::repositories::{SqlxLibraryRepository, SqlxPlaylistRepository};
+use homebeats_database::repositories::{
+    SqlxLibraryRepository, SqlxPlayerPasswordRepository, SqlxPlaylistRepository,
+};
 use homebeats_media::MusicFolder;
 use homebeats_middleware::{
     CorsOptions, cors, not_found, request_id, request_logger, security_headers,
 };
-use homebeats_security::MediaTickets;
+use homebeats_security::{MediaTickets, PlayerPasswords};
 use tokio::sync::{Mutex, Semaphore};
 
 pub use crate::config::{AppConfig, AppState};
@@ -78,6 +80,10 @@ pub fn create_app(dependencies: AppDependencies) -> App {
             Arc::clone(&store),
             Arc::clone(&changes),
         )),
+        players: Arc::new(PlayerService::new(
+            Arc::new(SqlxPlayerPasswordRepository::new(db.clone())),
+            Arc::new(PlayerPasswords::new(&config.secret_key)),
+        )),
         playlists: Arc::new(PlaylistService::new(
             Arc::new(SqlxPlaylistRepository::new(db.clone())),
             Arc::clone(&library),
@@ -91,11 +97,12 @@ pub fn create_app(dependencies: AppDependencies) -> App {
         upload_slots: Arc::new(Semaphore::new(MAX_UPLOADS)),
         music,
         tickets: MediaTickets::new(&config.secret_key),
+        identity,
         config: Arc::new(config),
         db,
     };
 
-    let (router, openapi) = routes::router(&identity, &state.tickets).split_for_parts();
+    let (router, openapi) = routes::router(&state.identity, &state.tickets).split_for_parts();
     let router = router.fallback(not_found);
 
     // `layer` wraps everything added before it, so the last layer is the outermost.

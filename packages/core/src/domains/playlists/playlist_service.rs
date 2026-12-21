@@ -81,6 +81,22 @@ impl PlaylistService {
         self.get(owner, id).await
     }
 
+    /// Puts these tracks in place of what the playlist holds, for players that send whole lists.
+    pub async fn replace(
+        &self,
+        owner: UserId,
+        id: Uuid,
+        tracks: &[Uuid],
+    ) -> DomainResult<Playlist> {
+        self.check_tracks(tracks, 0).await?;
+        found(
+            self.playlists.replace(owner, id, tracks).await?,
+            "Playlist",
+            id,
+        )?;
+        self.get(owner, id).await
+    }
+
     pub async fn remove(&self, owner: UserId, id: Uuid, entry: Uuid) -> DomainResult<()> {
         let removed = self.playlists.remove(owner, id, entry).await?;
         found(removed, "Playlist entry", entry)

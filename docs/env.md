@@ -24,7 +24,7 @@ Invalid or missing variables stop the process with a dotted key and every offend
 | `MAX_UPLOAD_MB` | No | `1024` | Largest file an upload may have |
 | `MUSIC_LOOKUPS` | No | `true` | Lets people look up tags, covers, and lyrics in MusicBrainz, the Cover Art Archive, and LRCLIB ([ADR-008](./adr/008-tags-artwork-and-lookups.md)). `false` keeps the server from contacting them |
 | `MUSIC_LOOKUPS_CONTACT` | No | none | Your address or web page, sent to these databases with every lookup. MusicBrainz asks for one, to write before it blocks a server |
-| `SECRET_KEY` | Yes | none | Signs [media tickets](./adr/006-music-library.md#streaming-and-media-tickets). 32 random bytes as base64url. A new value ends every open ticket. The sample's value is refused outside `local` |
+| `SECRET_KEY` | Yes | none | Signs [media tickets](./adr/006-music-library.md#streaming-and-media-tickets) and seals [player passwords](./adr/009-subsonic-players.md#sign-in). 32 random bytes as base64url. A new value ends both. The sample's value is refused outside `local` |
 | `CORS_ALLOWED_ORIGINS` | No | none | Comma-separated origins browsers may call from, each exactly as the browser sends it: scheme, host, and a port unless it is the default (`https://app.example.com`, `tauri://localhost`). No wildcards, paths, or trailing slashes; an entry in another form stops the server at startup. `http://localhost` and `http://127.0.0.1` on any port are always allowed in `local` |
 | `AUTO_MIGRATE` | No | `true` | Apply pending migrations before listening. `false` requires [manually applied migrations](./deployment-container.md#migrations) and only verifies their history |
 | `DB_HOST` | Yes | none | Postgres host |

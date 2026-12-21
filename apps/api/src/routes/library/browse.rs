@@ -140,6 +140,7 @@ async fn albums(
         terms: search_terms(query.search.as_deref().unwrap_or_default()),
         artist_id: optional_id("artistId", query.artist_id.as_deref())?,
         genre: query.genre,
+        years: None,
         sort: match query.order {
             AlbumOrder::Title => AlbumSort::Title,
             AlbumOrder::Artist => AlbumSort::Artist,

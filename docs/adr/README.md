@@ -18,3 +18,4 @@ To add a new ADR:
 - [006 - Music Library](./006-music-library.md)
 - [007 - Playlists and Lyrics](./007-playlists-and-lyrics.md)
 - [008 - Tags, Artwork, and Lookups](./008-tags-artwork-and-lookups.md)
+- [009 - Subsonic Players](./009-subsonic-players.md)

@@ -9,7 +9,7 @@ use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use homebeats_core::{Actor, BoxError, DomainError, UserId};
+use homebeats_core::{Actor, BoxError, DomainError, DomainResult, UserId};
 use homebeats_database::{DbPool, Env};
 use homebeats_middleware::HttpError;
 use homebeats_security::{MediaTickets, SecretKey};
@@ -106,6 +106,28 @@ impl Identity {
         Ok(Caller(actor(&principal)))
     }
 
+    /// The name an account signs in with.
+    pub async fn username(&self, account: UserId) -> DomainResult<String> {
+        let user = self.0.service().user(rsauth::UserId::from(account.0)).await;
+        let user = user.map_err(|error| DomainError::internal("api.auth.user.failed", error))?;
+        let user = user.ok_or_else(|| DomainError::not_found("Account", account.0))?;
+        Ok(user.username.to_string())
+    }
+
+    /// The caller behind a player's password, while the account is active.
+    pub async fn player(&self, account: UserId) -> DomainResult<Option<Caller>> {
+        known(self.holder(account).await)
+    }
+
+    /// The caller behind a personal access token that a player sends as its API key.
+    pub async fn api_key(&self, key: &str, writes: bool) -> DomainResult<Option<Caller>> {
+        if !key.starts_with(ACCESS_TOKEN_PREFIX) {
+            return Ok(None);
+        }
+        let method = if writes { Method::POST } else { Method::GET };
+        known(self.verify(Some(&format!("Bearer {key}")), &method).await)
+    }
+
     /// The caller a media ticket names, while the account is active.
     async fn holder(&self, account: UserId) -> Result<Caller, AuthError> {
         let user = self
@@ -114,12 +136,23 @@ impl Identity {
             .user(rsauth::UserId::from(account.0))
             .await?;
         let user = user
-            .filter(|user| !user.is_disabled())
+            .filter(|user| !user.is_disabled() && user.pending_since.is_none())
             .ok_or(AuthError::Unauthorized)?;
         Ok(Caller(Actor {
             user_id: account,
             manages_library: user.role >= Role::Manager,
         }))
+    }
+}
+
+/// Tells a refused caller (`None`) from a check that failed.
+fn known(result: Result<Caller, AuthError>) -> DomainResult<Option<Caller>> {
+    match result {
+        Ok(caller) => Ok(Some(caller)),
+        Err(error @ AuthError::Internal { .. }) => {
+            Err(DomainError::internal("api.auth.verify.failed", error))
+        }
+        Err(_) => Ok(None),
     }
 }
 

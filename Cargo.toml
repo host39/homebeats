@@ -26,6 +26,7 @@ homebeats-security = { path = "packages/security" }
 async-trait = "0.1.89"
 axum = "0.8.9"
 base64 = "0.22.1"
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 getrandom = "0.4.3"
 hmac = "0.13.0"
@@ -48,6 +49,8 @@ webpki-roots = "1.0.12"
 rsauth = { git = "https://github.com/atb00ker/rsauth", rev = "a9a58dbf7df49645a9029dc4f34cbd503c69746e", default-features = false }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
+# Only for the sign-in of the Subsonic protocol.
+md-5 = { version = "0.11.0", default-features = false }
 percent-encoding = "2.3.2"
 sha2 = "0.11.3"
 sqlx = { version = "0.9.1", default-features = false }

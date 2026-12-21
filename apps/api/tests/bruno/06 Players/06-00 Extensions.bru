@@ -1,0 +1,27 @@
+meta {
+  name: 06-00 Extensions
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/rest/getOpenSubsonicExtensions?f=json
+  body: none
+  auth: none
+}
+
+params:query {
+  f: json
+}
+
+assert {
+  res.status: eq 200
+  res.body['subsonic-response'].status: eq ok
+  res.body['subsonic-response'].openSubsonic: eq true
+}
+
+docs {
+  **Endpoint:** `GET /rest/getOpenSubsonicExtensions`
+
+  **This test verifies:** a player can learn how to sign in before it does.
+}

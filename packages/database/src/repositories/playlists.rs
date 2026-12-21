@@ -196,6 +196,20 @@ impl PlaylistRepository for SqlxPlaylistRepository {
         Ok(true)
     }
 
+    async fn replace(&self, owner: UserId, id: Uuid, tracks: &[Uuid]) -> DomainResult<bool> {
+        let Some(mut transaction) = self.change(owner, id).await? else {
+            return Ok(false);
+        };
+        sqlx::query("DELETE FROM playlist_entries WHERE playlist_id = $1")
+            .bind(id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(write_failed)?;
+        append(&mut transaction, id, tracks).await?;
+        transaction.commit().await.map_err(write_failed)?;
+        Ok(true)
+    }
+
     async fn remove(&self, owner: UserId, id: Uuid, entry: Uuid) -> DomainResult<bool> {
         let Some(mut transaction) = self.change(owner, id).await? else {
             return Ok(false);

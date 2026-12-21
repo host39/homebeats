@@ -115,6 +115,14 @@ fn filter_albums(query: &mut Query, filter: &AlbumQuery) {
         );
         query.push_bind(genre.clone()).push("))");
     }
+    if let Some((first, last)) = filter.years {
+        query.push(
+            " AND (SELECT max(dated.year) FROM tracks AS dated WHERE dated.album_id = albums.id \
+             AND dated.missing_since IS NULL) BETWEEN ",
+        );
+        query.push_bind(i32::from(first));
+        query.push(" AND ").push_bind(i32::from(last));
+    }
 }
 
 fn select_albums() -> Query {
@@ -134,6 +142,7 @@ pub fn albums(filter: &AlbumQuery) -> Query {
         AlbumSort::Artist => " ORDER BY artists.key, max(tracks.year), albums.key, albums.id",
         AlbumSort::Added => " ORDER BY max(tracks.added_at) DESC, albums.id DESC",
         AlbumSort::Year => " ORDER BY max(tracks.year) DESC NULLS LAST, albums.key, albums.id",
+        AlbumSort::Oldest => " ORDER BY max(tracks.year), albums.key, albums.id",
         AlbumSort::Random => " ORDER BY random()",
     });
     push_page(&mut query, filter.page);
