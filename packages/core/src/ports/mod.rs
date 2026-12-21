@@ -1,4 +1,3 @@
-//! Ports: traits and types that adapters in other crates implement.
+//! Interfaces implemented by adapters in other crates.
 
 pub mod logger;
-pub mod token_verifier;

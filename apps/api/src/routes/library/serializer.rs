@@ -1,0 +1,119 @@
+use homebeats_contracts::{
+    AlbumResponse, ArtistResponse, FolderResponse, GenreResponse, LibraryResponse, ListResponse,
+    ScanResponse, SearchResponse, TrackResponse,
+};
+use homebeats_core::{
+    Actor, Album, Artist, Folder, Genre, LibrarySummary, PaginatedResult, ScanStatus,
+    SearchResults, Track,
+};
+use jiff::Timestamp;
+
+pub fn time(time: Timestamp) -> String {
+    format!("{time:.3}")
+}
+
+pub fn list<T, R>(result: PaginatedResult<T>, serialize: impl Fn(T) -> R) -> ListResponse<R> {
+    ListResponse {
+        items: result.items.into_iter().map(serialize).collect(),
+        total: result.total,
+    }
+}
+
+pub fn library(summary: LibrarySummary, status: ScanStatus) -> LibraryResponse {
+    LibraryResponse {
+        artist_count: summary.artist_count,
+        album_count: summary.album_count,
+        track_count: summary.track_count,
+        duration_ms: summary.duration_ms,
+        size: summary.size,
+        scan: scan(status),
+    }
+}
+
+pub fn scan(status: ScanStatus) -> ScanResponse {
+    ScanResponse {
+        running: status.running,
+        finished_at: status.finished_at.map(time),
+        problem: status.problem,
+        added: status.report.added,
+        updated: status.report.updated,
+        moved: status.report.moved,
+        missing: status.report.missing,
+        unreadable: status.report.unreadable,
+    }
+}
+
+pub fn artist(artist: Artist) -> ArtistResponse {
+    ArtistResponse {
+        id: artist.id.to_string(),
+        name: artist.name,
+        album_count: artist.album_count,
+    }
+}
+
+pub fn album(album: Album) -> AlbumResponse {
+    AlbumResponse {
+        id: album.id.to_string(),
+        artist_id: album.artist_id.to_string(),
+        title: album.title,
+        artist: album.artist,
+        genre: album.genre,
+        year: album.year,
+        track_count: album.track_count,
+        duration_ms: album.duration_ms,
+        added_at: time(album.added_at),
+    }
+}
+
+pub fn track(actor: Actor, track: Track) -> TrackResponse {
+    TrackResponse {
+        id: track.id.to_string(),
+        album_id: track.album_id.to_string(),
+        artist_id: track.artist_id.to_string(),
+        artist: track.tags.artist_name().to_owned(),
+        album: track.tags.album_title().to_owned(),
+        album_artist: track.tags.album_artist_name().to_owned(),
+        changeable: track.changeable_by(actor),
+        title: track.title,
+        genre: track.tags.genre,
+        year: track.tags.year,
+        track_number: track.tags.track_number,
+        disc_number: track.tags.disc_number,
+        duration_ms: track.properties.duration_ms,
+        content_type: track.properties.format.content_type().to_owned(),
+        bitrate_kbps: track.properties.bitrate_kbps,
+        sample_rate: track.properties.sample_rate,
+        channels: track.properties.channels,
+        size: track.size,
+        path: track.path.to_string(),
+        added_at: time(track.added_at),
+    }
+}
+
+pub fn genre(genre: Genre) -> GenreResponse {
+    GenreResponse {
+        name: genre.name,
+        album_count: genre.album_count,
+        track_count: genre.track_count,
+    }
+}
+
+pub fn folder(folder: Folder) -> FolderResponse {
+    FolderResponse {
+        name: folder.name,
+        path: folder.path,
+        track_count: folder.track_count,
+    }
+}
+
+pub fn search(actor: Actor, results: SearchResults) -> SearchResponse {
+    SearchResponse {
+        artists: results.artists.into_iter().map(artist).collect(),
+        albums: results.albums.into_iter().map(album).collect(),
+        tracks: results
+            .tracks
+            .into_iter()
+            .map(|found| track(actor, found))
+            .collect(),
+    }
+}

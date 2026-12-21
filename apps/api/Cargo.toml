@@ -15,23 +15,37 @@ docs = ["dep:utoipa-swagger-ui"]
 
 [dependencies]
 axum = { workspace = true }
+futures-util = { workspace = true }
 hyper = { workspace = true, features = ["http1", "server"] }
 hyper-util = { workspace = true, features = ["http1", "server-graceful", "service", "tokio"] }
 homebeats-contracts = { workspace = true }
 homebeats-core = { workspace = true }
 homebeats-database = { workspace = true }
 homebeats-logger = { workspace = true }
+homebeats-media = { workspace = true }
 homebeats-middleware = { workspace = true }
+homebeats-security = { workspace = true }
+jiff = { workspace = true }
+percent-encoding = { workspace = true }
+rsauth = { workspace = true, features = ["axum", "oidc", "opaque", "password", "postgres"] }
+serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
+tokio-util = { workspace = true, features = ["rt"] }
+tower = { workspace = true, features = ["util"] }
+tower-http = { workspace = true, features = ["fs"] }
 tracing = { workspace = true }
 utoipa = { workspace = true }
 utoipa-axum = { workspace = true }
 utoipa-swagger-ui = { workspace = true, optional = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
+homebeats-media = { workspace = true, features = ["testing"] }
 http-body-util = { workspace = true }
-tower = { workspace = true, features = ["util"] }
+rsauth = { workspace = true, features = ["testing"] }
+sqlx = { workspace = true, features = ["macros", "migrate", "postgres", "runtime-tokio"] }
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

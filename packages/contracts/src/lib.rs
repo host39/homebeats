@@ -10,7 +10,13 @@
 pub mod envelopes;
 pub mod error;
 pub mod health;
+pub mod library;
 
 pub use crate::envelopes::{DetailsResponse, ListResponse};
 pub use crate::error::ErrorResponse;
 pub use crate::health::{HealthResponse, ReadyResponse, RootResponse};
+pub use crate::library::{
+    AlbumOrder, AlbumResponse, ArtistResponse, FolderResponse, GenreResponse, LibraryResponse,
+    ListAlbumsQuery, ListArtistsQuery, ListFoldersQuery, ListTracksQuery, MediaTicketResponse,
+    ScanResponse, SearchQuery, SearchResponse, TrackOrder, TrackResponse, UploadTrackQuery,
+};

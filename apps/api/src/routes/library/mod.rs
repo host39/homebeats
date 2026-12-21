@@ -1,0 +1,40 @@
+//! The shared music library: browsing, uploads, and media files.
+
+mod browse;
+mod media;
+mod serializer;
+mod upload;
+
+pub use crate::routes::library::browse::router;
+pub use crate::routes::library::media::{router as media_router, ticket_router};
+pub use crate::routes::library::upload::router as upload_router;
+
+use homebeats_core::{
+    DEFAULT_PAGE_SIZE, DomainError, DomainResult, MAX_PAGE_SIZE, PaginationOptions,
+};
+use uuid::Uuid;
+
+fn page(limit: Option<u32>, offset: Option<u32>) -> DomainResult<PaginationOptions> {
+    Ok(PaginationOptions {
+        limit: limited(limit, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)?,
+        offset: offset.unwrap_or_default(),
+    })
+}
+
+fn limited(limit: Option<u32>, default: u32, max: u32) -> DomainResult<u32> {
+    let limit = limit.unwrap_or(default);
+    if (1..=max).contains(&limit) {
+        return Ok(limit);
+    }
+    Err(DomainError::validation(format!("The limit is 1 to {max}.")).with_field("limit"))
+}
+
+fn optional_id(field: &str, id: Option<&str>) -> DomainResult<Option<Uuid>> {
+    id.map(|id| {
+        Uuid::parse_str(id).map_err(|_| DomainError::validation("This is no id.").with_field(field))
+    })
+    .transpose()
+}
+
+#[cfg(test)]
+mod tests;

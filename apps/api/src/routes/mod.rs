@@ -3,12 +3,17 @@
 #[cfg(feature = "docs")]
 pub mod docs;
 pub mod health;
+pub mod library;
 
+use axum::middleware::{from_fn, from_fn_with_state};
 use homebeats_contracts::ErrorResponse;
+use homebeats_middleware::deadline;
+use homebeats_security::MediaTickets;
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::AppState;
+use crate::helpers::auth::{Identity, guard, media_guard};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -17,13 +22,32 @@ use crate::config::AppState;
         version = "0.0.0",
         description = "Self-hosted music library: accounts, uploads, browsing, playlists, and streaming."
     ),
-    tags((name = "health", description = "Liveness and readiness checks")),
+    tags(
+        (name = "health", description = "Liveness and readiness checks"),
+        (name = "library", description = "The shared music library"),
+        (name = "media", description = "Audio files and the tickets that open them")
+    ),
     components(schemas(ErrorResponse))
 )]
 pub struct ApiDoc;
 
 /// Every documented route, collected into one router plus the OpenAPI document.
-pub fn router() -> OpenApiRouter<AppState> {
+pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppState> {
+    let signed_in = library::router()
+        .merge(library::ticket_router())
+        .route_layer(from_fn_with_state(identity.clone(), guard));
+    let media = library::media_router().route_layer(from_fn_with_state(
+        (identity.clone(), tickets.clone()),
+        media_guard,
+    ));
+    // Outside the deadline: a large file takes longer than any other request.
+    let uploads = library::upload_router().route_layer(from_fn_with_state(identity.clone(), guard));
+
     // utoipa fills `info.license` from the workspace `license` in Cargo.toml.
-    OpenApiRouter::with_openapi(ApiDoc::openapi()).merge(health::router())
+    OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .merge(health::router())
+        .nest("/api", identity.router())
+        .nest("/api/v1", signed_in.merge(media))
+        .layer(from_fn(deadline))
+        .nest("/api/v1", uploads)
 }

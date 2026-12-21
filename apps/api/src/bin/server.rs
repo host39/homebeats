@@ -1,7 +1,8 @@
-//! HTTP server and one-shot migration command.
+//! HTTP server and the one-shot commands `migrate` and `secrets`.
 
 use std::process::ExitCode;
 
+use homebeats_api::helpers::auth::generate_secrets;
 use homebeats_api::helpers::bootstrap::ApiContext;
 use homebeats_api::helpers::serve::{Limits, serve as serve_app};
 use homebeats_core::BoxError;
@@ -14,7 +15,14 @@ async fn main() -> Result<ExitCode, BoxError> {
     match (args.next(), args.next()) {
         (None, None) => Ok(run().await),
         (Some(command), None) if command == "migrate" => Ok(migrate::execute().await),
-        _ => Err("usage: server [migrate]".into()),
+        (Some(command), None) if command == "secrets" => {
+            #[expect(clippy::print_stdout, reason = "the output of the command")]
+            {
+                println!("{}", generate_secrets());
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        _ => Err("usage: server [migrate | secrets]".into()),
     }
 }
 
@@ -43,7 +51,7 @@ async fn run() -> ExitCode {
 }
 
 async fn serve(context: ApiContext) -> Result<(), BoxError> {
-    let ApiContext { config, app, db } = context;
+    let config = &context.config;
     let listener = TcpListener::bind((config.host.as_str(), config.port)).await?;
     tracing::info!(
         host = config.host,
@@ -52,9 +60,9 @@ async fn serve(context: ApiContext) -> Result<(), BoxError> {
         "api.server.listening"
     );
 
-    serve_app(listener, app, Limits::default(), shutdown()).await?;
+    serve_app(listener, context.app.clone(), Limits::default(), shutdown()).await?;
 
-    db.close().await;
+    context.close().await;
     tracing::info!("api.server.stopped");
     Ok(())
 }

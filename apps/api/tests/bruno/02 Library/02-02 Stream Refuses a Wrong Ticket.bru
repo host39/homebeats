@@ -1,0 +1,22 @@
+meta {
+  name: 02-02 Stream Refuses a Wrong Ticket
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/tracks/0198f000-0000-7000-8000-000000000000/stream?ticket=wrong
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.body.code: eq UNAUTHORIZED
+}
+
+docs {
+  **Endpoint:** `GET /api/v1/tracks/0198f000-0000-7000-8000-000000000000/stream`
+
+  **This test verifies:** a ticket the server did not sign opens nothing.
+}

@@ -1,0 +1,192 @@
+//! SQL of the library reads. Every query leaves out tracks whose file is missing.
+
+use homebeats_core::{
+    AlbumQuery, AlbumSort, ArtistQuery, PaginationOptions, TrackQuery, TrackSort,
+};
+use sqlx::{Postgres, QueryBuilder};
+use uuid::Uuid;
+
+pub const TRACK_COLUMNS: &str = "tracks.added_at, tracks.modified_at, tracks.duration_ms, \
+    tracks.size, tracks.bitrate_kbps, tracks.sample_rate, tracks.channels, tracks.year, \
+    tracks.track_number, tracks.disc_number, tracks.id, tracks.album_id, tracks.artist_id, \
+    tracks.uploaded_by, tracks.compilation, tracks.path, tracks.format, tracks.fingerprint, \
+    tracks.title, tracks.artist, tracks.album, tracks.album_artist, tracks.genre";
+
+const TRACK_SOURCE: &str = " FROM tracks \
+    JOIN albums ON albums.id = tracks.album_id \
+    JOIN artists ON artists.id = albums.artist_id \
+    WHERE tracks.missing_since IS NULL";
+
+const ALBUM_SOURCE: &str = " FROM albums \
+    JOIN artists ON artists.id = albums.artist_id \
+    JOIN tracks ON tracks.album_id = albums.id AND tracks.missing_since IS NULL \
+    WHERE true";
+
+const ARTIST_SOURCE: &str = " FROM artists \
+    LEFT JOIN albums ON albums.artist_id = artists.id AND EXISTS ( \
+      SELECT FROM tracks WHERE tracks.album_id = albums.id AND tracks.missing_since IS NULL) \
+    WHERE true";
+
+type Query = QueryBuilder<Postgres>;
+
+/// Pushes one `LIKE` for each folded word on `column`.
+fn push_terms(query: &mut Query, column: &str, terms: &[String]) {
+    for term in terms {
+        let escaped = term
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        query.push(format!(" AND {column} LIKE "));
+        query.push_bind(format!("%{escaped}%"));
+    }
+}
+
+fn push_page(query: &mut Query, page: PaginationOptions) {
+    query.push(" LIMIT ").push_bind(i64::from(page.limit));
+    query.push(" OFFSET ").push_bind(i64::from(page.offset));
+}
+
+fn filter_tracks(query: &mut Query, filter: &TrackQuery) {
+    query.push(TRACK_SOURCE);
+    push_terms(query, "tracks.search_text", &filter.terms);
+    if let Some(album_id) = filter.album_id {
+        query.push(" AND tracks.album_id = ").push_bind(album_id);
+    }
+    if let Some(artist_id) = filter.artist_id {
+        query.push(" AND (tracks.artist_id = ").push_bind(artist_id);
+        query
+            .push(" OR albums.artist_id = ")
+            .push_bind(artist_id)
+            .push(")");
+    }
+    if let Some(genre) = &filter.genre {
+        query
+            .push(" AND lower(tracks.genre) = lower(")
+            .push_bind(genre.clone())
+            .push(")");
+    }
+    if let Some(folder) = &filter.folder {
+        query
+            .push(" AND tracks.folder = ")
+            .push_bind(folder.clone());
+    }
+}
+
+pub fn tracks(filter: &TrackQuery) -> Query {
+    let mut query = Query::new(format!("SELECT {TRACK_COLUMNS}"));
+    filter_tracks(&mut query, filter);
+    query.push(match filter.sort {
+        TrackSort::Album => {
+            " ORDER BY artists.key, albums.key, tracks.disc_number NULLS FIRST, \
+             tracks.track_number NULLS LAST, tracks.title_key, tracks.id"
+        }
+        TrackSort::Title => " ORDER BY tracks.title_key, tracks.id",
+        TrackSort::Added => " ORDER BY tracks.added_at DESC, tracks.id DESC",
+        TrackSort::Random => " ORDER BY random()",
+    });
+    push_page(&mut query, filter.page);
+    query
+}
+
+pub fn track(id: Uuid) -> Query {
+    let mut query = Query::new(format!(
+        "SELECT {TRACK_COLUMNS} FROM tracks WHERE tracks.missing_since IS NULL AND tracks.id = "
+    ));
+    query.push_bind(id);
+    query
+}
+
+pub fn track_total(filter: &TrackQuery) -> Query {
+    let mut query = Query::new("SELECT count(*)");
+    filter_tracks(&mut query, filter);
+    query
+}
+
+fn filter_albums(query: &mut Query, filter: &AlbumQuery) {
+    query.push(ALBUM_SOURCE);
+    push_terms(query, "(artists.key || ' ' || albums.key)", &filter.terms);
+    if let Some(artist_id) = filter.artist_id {
+        query.push(" AND albums.artist_id = ").push_bind(artist_id);
+    }
+    if let Some(genre) = &filter.genre {
+        query.push(
+            " AND EXISTS (SELECT FROM tracks AS tagged WHERE tagged.album_id = albums.id \
+             AND tagged.missing_since IS NULL AND lower(tagged.genre) = lower(",
+        );
+        query.push_bind(genre.clone()).push("))");
+    }
+}
+
+fn select_albums() -> Query {
+    Query::new(
+        "SELECT albums.id, albums.artist_id, albums.title, artists.name AS artist, \
+         min(tracks.genre) AS genre, max(tracks.year) AS year, count(*) AS track_count, \
+         sum(tracks.duration_ms)::bigint AS duration_ms, max(tracks.added_at) AS added_at",
+    )
+}
+
+pub fn albums(filter: &AlbumQuery) -> Query {
+    let mut query = select_albums();
+    filter_albums(&mut query, filter);
+    query.push(" GROUP BY albums.id, artists.id");
+    query.push(match filter.sort {
+        AlbumSort::Title => " ORDER BY albums.key, albums.id",
+        AlbumSort::Artist => " ORDER BY artists.key, max(tracks.year), albums.key, albums.id",
+        AlbumSort::Added => " ORDER BY max(tracks.added_at) DESC, albums.id DESC",
+        AlbumSort::Year => " ORDER BY max(tracks.year) DESC NULLS LAST, albums.key, albums.id",
+        AlbumSort::Random => " ORDER BY random()",
+    });
+    push_page(&mut query, filter.page);
+    query
+}
+
+pub fn album_total(filter: &AlbumQuery) -> Query {
+    let mut query = Query::new("SELECT count(DISTINCT albums.id)");
+    filter_albums(&mut query, filter);
+    query
+}
+
+pub fn album(id: Uuid) -> Query {
+    let mut query = select_albums();
+    query
+        .push(ALBUM_SOURCE)
+        .push(" AND albums.id = ")
+        .push_bind(id);
+    query.push(" GROUP BY albums.id, artists.id");
+    query
+}
+
+fn select_artists() -> Query {
+    let mut query = Query::new("SELECT artists.id, artists.name, count(albums.id) AS album_count");
+    query.push(ARTIST_SOURCE);
+    query
+}
+
+/// Artists with an album of their own; guests on other albums are reached from their tracks.
+pub fn artists(filter: &ArtistQuery) -> Query {
+    let mut query = select_artists();
+    push_terms(&mut query, "artists.key", &filter.terms);
+    query.push(
+        " GROUP BY artists.id HAVING count(albums.id) > 0 \
+         ORDER BY regexp_replace(artists.key, '^the ', ''), artists.id",
+    );
+    push_page(&mut query, filter.page);
+    query
+}
+
+pub fn artist_total(filter: &ArtistQuery) -> Query {
+    let mut query = Query::new("SELECT count(DISTINCT artists.id)");
+    query.push(ARTIST_SOURCE).push(" AND albums.id IS NOT NULL");
+    push_terms(&mut query, "artists.key", &filter.terms);
+    query
+}
+
+pub fn artist(id: Uuid) -> Query {
+    let mut query = select_artists();
+    query.push(" AND artists.id = ").push_bind(id);
+    query.push(
+        " GROUP BY artists.id HAVING count(albums.id) > 0 OR EXISTS (SELECT FROM tracks \
+         WHERE tracks.artist_id = artists.id AND tracks.missing_since IS NULL)",
+    );
+    query
+}

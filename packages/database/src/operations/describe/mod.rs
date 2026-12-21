@@ -17,4 +17,25 @@ pub struct TableDoc {
     pub omitted_columns: &'static [OmittedColumn],
 }
 
-pub const SCHEMA_TABLES: &[TableDoc] = &[];
+pub const SCHEMA_TABLES: &[TableDoc] = &[
+    TableDoc {
+        name: "library_state",
+        summary: "The counter that orders library changes",
+        omitted_columns: &[],
+    },
+    TableDoc {
+        name: "artists",
+        summary: "Artists named by the tags of the tracks",
+        omitted_columns: &[],
+    },
+    TableDoc {
+        name: "albums",
+        summary: "Albums, each filed under its album artist",
+        omitted_columns: &[],
+    },
+    TableDoc {
+        name: "tracks",
+        summary: "Music files and their tags",
+        omitted_columns: &[],
+    },
+];

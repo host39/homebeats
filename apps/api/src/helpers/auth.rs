@@ -1,0 +1,296 @@
+//! The rsauth adapter: the only module that names `rsauth`, so a library upgrade touches one
+//! place. See rsauth's `docs/integration.md`.
+
+use std::time::Duration;
+
+use axum::extract::{FromRequestParts, Query, Request, State};
+use axum::http::Method;
+use axum::http::header::AUTHORIZATION;
+use axum::http::request::Parts;
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
+use homebeats_core::{Actor, BoxError, DomainError, UserId};
+use homebeats_database::{DbPool, Env};
+use homebeats_middleware::HttpError;
+use homebeats_security::{MediaTickets, SecretKey};
+use jiff::Timestamp;
+use rsauth::{ACCESS_TOKEN_PREFIX, AuthConfig, AuthError, Principal, Role, RsAuth, Scope, bearer};
+use serde::Deserialize;
+use tokio_util::sync::CancellationToken;
+use utoipa_axum::router::OpenApiRouter;
+
+/// How often expired sessions and stale sign-in failures are deleted.
+const PURGE_INTERVAL: Duration = Duration::from_secs(60 * 60);
+
+/// rsauth's settings from the `AUTH_*` variables (`docs/env.md`).
+#[derive(Clone, Debug)]
+pub struct IdentityConfig(AuthConfig);
+
+impl IdentityConfig {
+    /// Fails with the name of every invalid variable. Personal access tokens are on unless
+    /// `AUTH_ACCESS_TOKENS` says otherwise: the MCP server and scripts sign in with them.
+    pub fn parse(env: &Env) -> Result<Self, Vec<&'static str>> {
+        let mut variables = env.vars().clone();
+        if env.get("AUTH_ACCESS_TOKENS").is_none() {
+            variables.insert("AUTH_ACCESS_TOKENS".to_owned(), "true".to_owned());
+        }
+        let config = AuthConfig::parse(&variables).map_err(|error| error.fields)?;
+        // rsauth's Postgres storage needs it, and would only say so once the server starts.
+        if config.encryption().is_none() {
+            return Err(vec!["AUTH_ENCRYPTION_KEY"]);
+        }
+        Ok(Self(config))
+    }
+}
+
+/// New values for every secret the server needs, as lines of an environment file.
+pub fn generate_secrets() -> String {
+    format!(
+        "SECRET_KEY={}\nAUTH_ENCRYPTION_KEY={}\nAUTH_OPAQUE_SETUP={}",
+        SecretKey::generate(),
+        SecretKey::generate(),
+        rsauth::opaque::generate_setup()
+    )
+}
+
+/// rsauth on the application's database. Cheap to clone.
+#[derive(Clone, Debug)]
+pub struct Identity(RsAuth);
+
+impl Identity {
+    /// Checks that the `auth` schema is migrated. While no administrator exists and
+    /// `AUTH_SETUP_TOKEN` is unset, logs a setup token (`rsauth.setup.token-issued`).
+    pub async fn start(pool: DbPool, config: &IdentityConfig) -> Result<Self, BoxError> {
+        let auth = RsAuth::builder()
+            .pool(pool)
+            .config(config.0.clone())
+            .build()
+            .await?;
+        Ok(Self(auth))
+    }
+
+    /// rsauth's own routes: `/auth/*` and `/admin/*`.
+    pub fn router<S: Clone + Send + Sync + 'static>(&self) -> OpenApiRouter<S> {
+        self.0.router()
+    }
+
+    /// Deletes expired sessions and stale records every hour until `shutdown`.
+    pub async fn purge(self, shutdown: CancellationToken) {
+        let mut hourly = tokio::time::interval(PURGE_INTERVAL);
+        loop {
+            tokio::select! {
+                () = shutdown.cancelled() => return,
+                _ = hourly.tick() => {}
+            }
+            if let Err(error) = self.0.service().purge().await {
+                tracing::warn!(error = %error, "api.auth.purge.failed");
+            }
+        }
+    }
+
+    /// The caller behind an `Authorization` header: a session, or an access token whose scope
+    /// covers the method.
+    async fn verify(&self, header: Option<&str>, method: &Method) -> Result<Caller, AuthError> {
+        let token = header.and_then(bearer).ok_or(AuthError::Unauthorized)?;
+        let principal = if token.starts_with(ACCESS_TOKEN_PREFIX) {
+            let scope = if method.is_safe() {
+                Scope::Read
+            } else {
+                Scope::Write
+            };
+            let tokens = self.0.access_tokens().ok_or(AuthError::Unauthorized)?;
+            tokens.verify(token, scope).await?
+        } else {
+            self.0.service().verify(token).await?
+        };
+        Ok(Caller(actor(&principal)))
+    }
+
+    /// The caller a media ticket names, while the account is active.
+    async fn holder(&self, account: UserId) -> Result<Caller, AuthError> {
+        let user = self
+            .0
+            .service()
+            .user(rsauth::UserId::from(account.0))
+            .await?;
+        let user = user
+            .filter(|user| !user.is_disabled())
+            .ok_or(AuthError::Unauthorized)?;
+        Ok(Caller(Actor {
+            user_id: account,
+            manages_library: user.role >= Role::Manager,
+        }))
+    }
+}
+
+fn actor(principal: &Principal) -> Actor {
+    Actor {
+        user_id: UserId(principal.user_id.as_uuid()),
+        manages_library: principal.has_role(Role::Manager),
+    }
+}
+
+/// The signed-in caller, for handlers behind [`guard`] or [`media_guard`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Caller(pub Actor);
+
+impl<S: Send + Sync> FromRequestParts<S> for Caller {
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        parts.extensions.get::<Self>().copied().ok_or_else(|| {
+            DomainError::internal("api.auth.guard.missing", "the route has no guard").into()
+        })
+    }
+}
+
+/// Answers `401` without a valid session or access token.
+pub async fn guard(State(identity): State<Identity>, request: Request, next: Next) -> Response {
+    let caller = identity
+        .verify(authorization(&request), request.method())
+        .await;
+    enter(caller, request, next).await
+}
+
+#[derive(Deserialize)]
+struct TicketQuery {
+    ticket: Option<String>,
+}
+
+/// [`guard`] that also takes a media ticket from the query.
+pub async fn media_guard(
+    State((identity, tickets)): State<(Identity, MediaTickets)>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let ticket = Query::<TicketQuery>::try_from_uri(request.uri())
+        .ok()
+        .and_then(|Query(query)| query.ticket);
+    let caller = match ticket {
+        Some(ticket) => match tickets.verify(&ticket, Timestamp::now()) {
+            Some(account) => identity.holder(account).await,
+            None => Err(AuthError::Unauthorized),
+        },
+        None => {
+            identity
+                .verify(authorization(&request), request.method())
+                .await
+        }
+    };
+    enter(caller, request, next).await
+}
+
+fn authorization(request: &Request) -> Option<&str> {
+    request.headers().get(AUTHORIZATION)?.to_str().ok()
+}
+
+async fn enter(caller: Result<Caller, AuthError>, mut request: Request, next: Next) -> Response {
+    match caller {
+        Ok(caller) => {
+            request.extensions_mut().insert(caller);
+            next.run(request).await
+        }
+        // rsauth's answer has the same error body as every other route.
+        Err(error) => rsauth::HttpError::from(error).into_response(),
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod testing {
+    use homebeats_database::Env;
+    use rsauth::opaque::Registration;
+    use rsauth::testing::Fakes;
+    use rsauth::{AuthConfig, ClientInfo, NewAccessToken, RsAuth, Scope};
+
+    use crate::helpers::auth::{Identity, IdentityConfig};
+
+    pub const ENCRYPTION_KEY: &str = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc";
+    const SETUP_TOKEN: &str = "test-setup-token-0123456789";
+    const PASSWORD: &str = "correct horse battery staple";
+
+    pub fn opaque_setup() -> String {
+        rsauth::opaque::generate_setup()
+    }
+
+    pub fn config() -> IdentityConfig {
+        IdentityConfig::parse(&Env::from([
+            ("AUTH_OPAQUE_SETUP", opaque_setup().as_str()),
+            ("AUTH_ENCRYPTION_KEY", ENCRYPTION_KEY),
+            ("AUTH_SETUP_TOKEN", SETUP_TOKEN),
+            ("AUTH_REGISTRATION", "open"),
+        ]))
+        .expect("valid auth settings")
+    }
+
+    /// rsauth in memory, for tests that need no Postgres.
+    pub async fn identity() -> Identity {
+        let config = AuthConfig::builder()
+            .opaque_setup(Fakes::SETUP)
+            .build()
+            .expect("valid auth config");
+        let auth = RsAuth::builder()
+            .ports(Fakes::new().ports())
+            .config(config)
+            .build()
+            .await
+            .expect("rsauth on fakes");
+        Identity(auth)
+    }
+
+    /// Creates an account and returns its session token. The first one is the administrator.
+    pub async fn register(identity: &Identity, username: &str) -> String {
+        let opaque = identity.0.opaque().expect("password sign-in is on");
+        let (registration, request) = Registration::start(PASSWORD).expect("started");
+        let step = opaque
+            .register_start(username, &request)
+            .await
+            .expect("answered");
+        let record = registration
+            .finish(PASSWORD, &step.response)
+            .expect("finished");
+        let signed_in = opaque
+            .register_finish(
+                step.token.expose(),
+                username,
+                Some(SETUP_TOKEN),
+                &record.upload,
+                &ClientInfo::default(),
+            )
+            .await
+            .expect("registered");
+        signed_in.token.expose().to_owned()
+    }
+
+    /// A read-only personal access token of the account behind `session`.
+    pub async fn read_token(identity: &Identity, session: &str) -> String {
+        let principal = identity
+            .0
+            .service()
+            .verify(session)
+            .await
+            .expect("signed in");
+        let tokens = identity.0.access_tokens().expect("access tokens are on");
+        let created = tokens
+            .create(
+                &principal,
+                NewAccessToken::new("test", vec![Scope::Read], 1),
+            )
+            .await
+            .expect("created");
+        created.token.expose().to_owned()
+    }
+
+    /// Disables an account, as an administrator would.
+    pub async fn disable(identity: &Identity, administrator: &str, session: &str) {
+        let service = identity.0.service();
+        let actor = service.verify(administrator).await.expect("signed in");
+        let account = service.verify(session).await.expect("signed in");
+        let changes = rsauth::UserChanges::default().disabled(true);
+        identity
+            .0
+            .admin()
+            .update(&actor, account.user_id, changes)
+            .await
+            .expect("disabled");
+    }
+}

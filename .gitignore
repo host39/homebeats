@@ -6,6 +6,9 @@ target
 dist
 out
 
+# local music library (`MUSIC_DIR` in apps/api/.env.sample)
+/music/
+
 # env files
 .env
 .env*.local
