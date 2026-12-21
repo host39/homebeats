@@ -20,3 +20,4 @@ To add a new ADR:
 - [008 - Tags, Artwork, and Lookups](./008-tags-artwork-and-lookups.md)
 - [009 - Subsonic Players](./009-subsonic-players.md)
 - [010 - Offline Downloads](./010-offline-downloads.md)
+- [011 - MCP Server](./011-mcp-server.md)

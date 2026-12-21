@@ -4,6 +4,7 @@
 pub mod docs;
 pub mod health;
 pub mod library;
+pub mod mcp;
 pub mod players;
 pub mod playlists;
 pub mod subsonic;
@@ -59,6 +60,7 @@ pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppS
         .nest("/api", identity.router())
         .nest("/api/v1", signed_in.merge(media))
         .nest("/rest", subsonic::router())
+        .merge(mcp::router(identity))
         .layer(from_fn(deadline))
         .nest("/api/v1", uploads)
 }

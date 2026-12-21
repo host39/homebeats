@@ -28,6 +28,7 @@ homebeats-middleware = { workspace = true }
 homebeats-security = { workspace = true }
 jiff = { workspace = true }
 percent-encoding = { workspace = true }
+rmcp = { workspace = true }
 rsauth = { workspace = true, features = ["axum", "oidc", "opaque", "password", "postgres"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
