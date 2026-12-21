@@ -10,10 +10,10 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::domains::library::{
-    Album, AlbumQuery, Artist, ArtistQuery, AudioFile, AudioFormat, AudioProperties, Folder, Genre,
-    IndexedFile, LibraryRepository, LibraryService, LibrarySummary, MusicStore, ScanService,
-    StagedUpload, StoredFile, Track, TrackPath, TrackQuery, TrackTags, UploadOutcome,
-    UploadService,
+    Album, AlbumQuery, Artist, ArtistQuery, Artwork, AudioFile, AudioFormat, AudioProperties,
+    EditService, Folder, Genre, IndexedFile, LibraryRepository, LibraryService, LibrarySummary,
+    MusicStore, ScanService, StagedUpload, StoredFile, TagChanges, Track, TrackPath, TrackQuery,
+    TrackTags, UploadOutcome, UploadService,
 };
 use crate::shared::errors::{DomainError, DomainResult};
 use crate::shared::types::{Actor, PaginatedResult, UserId};
@@ -121,6 +121,25 @@ impl MusicStore for MemoryStore {
 
     async fn delete_lyrics(&self, _path: &TrackPath) -> DomainResult<()> {
         Ok(())
+    }
+
+    async fn write_tags(&self, path: &TrackPath, changes: &TagChanges) -> DomainResult<AudioFile> {
+        let mut file = self.read(path).await?;
+        file.tags = changes.apply(file.tags);
+        self.put(path.as_str(), file.clone());
+        Ok(file)
+    }
+
+    async fn read_artwork(&self, _path: &TrackPath) -> DomainResult<Option<Artwork>> {
+        Ok(None)
+    }
+
+    async fn write_artwork(
+        &self,
+        path: &TrackPath,
+        _artwork: Option<&Artwork>,
+    ) -> DomainResult<AudioFile> {
+        self.read(path).await
     }
 
     async fn stage(&self) -> DomainResult<Box<dyn StagedUpload>> {
@@ -293,6 +312,14 @@ impl Fixture {
 
     pub fn library_service(&self) -> LibraryService {
         LibraryService::new(
+            self.library.clone(),
+            self.store.clone(),
+            self.changes.clone(),
+        )
+    }
+
+    pub fn edit_service(&self) -> EditService {
+        EditService::new(
             self.library.clone(),
             self.store.clone(),
             self.changes.clone(),

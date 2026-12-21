@@ -27,3 +27,12 @@ pub fn wav(title: Option<&str>) -> Vec<u8> {
     file.extend(chunks);
     file
 }
+
+/// A dark PNG image.
+pub fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut file = std::io::Cursor::new(Vec::new());
+    image::RgbImage::new(width, height)
+        .write_to(&mut file, image::ImageFormat::Png)
+        .expect("written to memory");
+    file.into_inner()
+}

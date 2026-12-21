@@ -1,10 +1,12 @@
 use homebeats_contracts::{
-    AlbumResponse, ArtistResponse, FolderResponse, GenreResponse, LibraryResponse, ListResponse,
-    LyricLineResponse, LyricsResponse, ScanResponse, SearchResponse, TrackResponse,
+    AlbumResponse, ArtistResponse, EditedTracksResponse, FailedEditResponse, FolderResponse,
+    GenreResponse, LibraryResponse, ListResponse, LyricLineResponse, LyricsResponse,
+    LyricsSuggestionResponse, ReleaseSuggestionResponse, ScanResponse, SearchResponse,
+    TagSuggestionResponse, TrackResponse,
 };
 use homebeats_core::{
-    Actor, Album, Artist, Folder, Genre, LibrarySummary, Lyrics, PaginatedResult, ScanStatus,
-    SearchResults, Track,
+    Actor, Album, Artist, EditOutcome, Folder, Genre, LibrarySummary, Lyrics, LyricsSuggestion,
+    PaginatedResult, ReleaseSuggestion, ScanStatus, SearchResults, TagSuggestion, Track,
 };
 use jiff::Timestamp;
 
@@ -37,6 +39,60 @@ pub fn lyrics(lyrics: &Lyrics) -> LyricsResponse {
             })
             .collect(),
         text: lyrics.text().to_owned(),
+    }
+}
+
+pub fn edited(actor: Actor, outcome: EditOutcome) -> EditedTracksResponse {
+    EditedTracksResponse {
+        tracks: outcome
+            .tracks
+            .into_iter()
+            .map(|edited| track(actor, edited))
+            .collect(),
+        failed: outcome
+            .failed
+            .into_iter()
+            .map(|failed| FailedEditResponse {
+                track_id: failed.track_id.to_string(),
+                message: failed.message,
+            })
+            .collect(),
+    }
+}
+
+pub fn tag_suggestion(suggestion: TagSuggestion) -> TagSuggestionResponse {
+    let tags = suggestion.tags;
+    TagSuggestionResponse {
+        title: tags.title,
+        artist: tags.artist,
+        album: tags.album,
+        album_artist: tags.album_artist,
+        genre: tags.genre,
+        year: tags.year,
+        track_number: tags.track_number,
+        disc_number: tags.disc_number,
+        compilation: tags.compilation,
+        duration_ms: suggestion.duration_ms,
+        release_id: suggestion.release_id.to_string(),
+    }
+}
+
+pub fn release_suggestion(suggestion: ReleaseSuggestion) -> ReleaseSuggestionResponse {
+    ReleaseSuggestionResponse {
+        id: suggestion.id.to_string(),
+        title: suggestion.title,
+        artist: suggestion.artist,
+        year: suggestion.year,
+    }
+}
+
+pub fn lyrics_suggestion(suggestion: LyricsSuggestion) -> LyricsSuggestionResponse {
+    LyricsSuggestionResponse {
+        lyrics: lyrics(&suggestion.lyrics),
+        title: suggestion.title,
+        artist: suggestion.artist,
+        album: suggestion.album,
+        duration_ms: suggestion.duration_ms,
     }
 }
 

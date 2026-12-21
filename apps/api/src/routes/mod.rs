@@ -27,7 +27,8 @@ use crate::helpers::auth::{Identity, guard, media_guard};
         (name = "health", description = "Liveness and readiness checks"),
         (name = "library", description = "The shared music library"),
         (name = "playlists", description = "Playlists of the signed-in person"),
-        (name = "media", description = "Audio files and the tickets that open them")
+        (name = "lookups", description = "Suggestions from public music databases"),
+        (name = "media", description = "Audio files, covers, and the tickets that open them")
     ),
     components(schemas(ErrorResponse))
 )]
@@ -39,10 +40,12 @@ pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppS
         .merge(library::ticket_router())
         .merge(playlists::router())
         .route_layer(from_fn_with_state(identity.clone(), guard));
-    let media = library::media_router().route_layer(from_fn_with_state(
-        (identity.clone(), tickets.clone()),
-        media_guard,
-    ));
+    let media = library::media_router()
+        .merge(library::artwork_router())
+        .route_layer(from_fn_with_state(
+            (identity.clone(), tickets.clone()),
+            media_guard,
+        ));
     // Outside the deadline: a large file takes longer than any other request.
     let uploads = library::upload_router().route_layer(from_fn_with_state(identity.clone(), guard));
 

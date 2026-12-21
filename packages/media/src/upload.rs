@@ -46,7 +46,7 @@ impl Drop for FolderUpload {
     }
 }
 
-fn write_failed(error: io::Error) -> DomainError {
+pub fn write_failed(error: io::Error) -> DomainError {
     if matches!(
         error.kind(),
         ErrorKind::StorageFull | ErrorKind::QuotaExceeded

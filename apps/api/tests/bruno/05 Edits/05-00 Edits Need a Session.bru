@@ -1,0 +1,29 @@
+meta {
+  name: 05-00 Edits Need a Session
+  type: http
+  seq: 1
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/tracks
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "trackIds": [],
+    "changes": { "title": "Song" }
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.body.code: eq UNAUTHORIZED
+}
+
+docs {
+  **Endpoint:** `PATCH /api/v1/tracks`
+
+  **This test verifies:** edits are refused without a token.
+}

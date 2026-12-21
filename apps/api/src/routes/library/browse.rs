@@ -20,7 +20,7 @@ use uuid::Uuid;
 use crate::config::AppState;
 use crate::helpers::auth::Caller;
 use crate::helpers::library::scan;
-use crate::routes::library::{limited, lyrics, optional_id, page, serializer};
+use crate::routes::library::{edit, limited, lookup, lyrics, optional_id, page, serializer};
 
 const DEFAULT_SEARCH_RESULTS: u32 = 20;
 const MAX_SEARCH_RESULTS: u32 = 100;
@@ -36,6 +36,8 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(tracks))
         .routes(routes!(track, delete_track))
         .routes(routes!(genres))
+        .merge(edit::router())
+        .merge(lookup::router())
         .merge(lyrics::router())
         .routes(routes!(folders))
         .routes(routes!(search))
