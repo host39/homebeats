@@ -51,7 +51,7 @@ async fn upload(
         return Err(too_large());
     }
     let _slot = state.upload_slots.try_acquire().map_err(|_| {
-        refused(
+        HttpError::status(
             StatusCode::SERVICE_UNAVAILABLE,
             "Too many uploads at once. Try again in a moment.",
             "UPLOADS_BUSY",
@@ -65,7 +65,7 @@ async fn upload(
         let chunk = tokio::time::timeout(IDLE_LIMIT, chunks.next())
             .await
             .map_err(|_| {
-                refused(
+                HttpError::status(
                     StatusCode::REQUEST_TIMEOUT,
                     "The upload stopped.",
                     "REQUEST_TIMEOUT",
@@ -96,16 +96,9 @@ async fn upload(
 }
 
 fn too_large() -> HttpError {
-    refused(
+    HttpError::status(
         StatusCode::PAYLOAD_TOO_LARGE,
         "This file is larger than the server accepts.",
         "PAYLOAD_TOO_LARGE",
     )
-}
-
-fn refused(status: StatusCode, message: &str, code: &str) -> HttpError {
-    HttpError::Status {
-        status,
-        body: ErrorResponse::new(message, code),
-    }
 }
