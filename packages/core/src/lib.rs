@@ -22,6 +22,10 @@ pub use crate::domains::library::{
 pub use crate::domains::lookup::{
     LookupService, LyricsSuggestion, MusicCatalog, RecordingQuery, ReleaseSuggestion, TagSuggestion,
 };
+pub use crate::domains::players::{
+    NewPlayerPassword, PlayerCipher, PlayerPassword, PlayerPasswordRepository, PlayerProof,
+    PlayerService,
+};
 pub use crate::domains::playlists::{
     ImportedPlaylist, MAX_PLAYLIST_TRACKS, Playlist, PlaylistEntry, PlaylistRepository,
     PlaylistService,

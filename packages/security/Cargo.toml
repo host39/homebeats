@@ -1,6 +1,6 @@
 [package]
 name = "homebeats-security"
-description = "The server's secret key and the media tickets signed with it."
+description = "The server's secret key and the media tickets and player passwords made with it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,10 +9,12 @@ license.workspace = true
 
 [dependencies]
 base64 = { workspace = true }
+chacha20poly1305 = { workspace = true }
 getrandom = { workspace = true }
 hmac = { workspace = true }
 homebeats-core = { workspace = true }
 jiff = { workspace = true }
+md-5 = { workspace = true }
 sha2 = { workspace = true }
 uuid = { workspace = true }
 

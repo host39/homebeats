@@ -1042,10 +1042,12 @@ name = "homebeats-security"
 version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
+ "chacha20poly1305",
  "getrandom 0.4.3",
  "hmac 0.13.0",
  "homebeats-core",
  "jiff",
+ "md-5",
  "sha2 0.11.3",
  "uuid",
 ]

@@ -48,4 +48,12 @@ pub const SCHEMA_TABLES: &[TableDoc] = &[
         summary: "The tracks of the playlists in order",
         omitted_columns: &[],
     },
+    TableDoc {
+        name: "player_passwords",
+        summary: "Sealed passwords for players that speak the Subsonic protocol",
+        omitted_columns: &[OmittedColumn {
+            name: "sealed",
+            reason: "a password only the server can open",
+        }],
+    },
 ];

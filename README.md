@@ -111,6 +111,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Music library**: [docs/adr/006-music-library.md](./docs/adr/006-music-library.md) (folder, scans, uploads, streaming)
 - **Playlists and lyrics**: [docs/adr/007-playlists-and-lyrics.md](./docs/adr/007-playlists-and-lyrics.md) (sync, M3U, LRC)
 - **Tags, covers, and lookups**: [docs/adr/008-tags-artwork-and-lookups.md](./docs/adr/008-tags-artwork-and-lookups.md) (edits inside the files, MusicBrainz, LRCLIB)
+- **Subsonic players**: [docs/subsonic.md](./docs/subsonic.md) (connecting other players, supported calls)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS

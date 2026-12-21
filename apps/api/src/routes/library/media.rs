@@ -9,7 +9,7 @@ use axum::http::header::{CACHE_CONTROL, CONTENT_DISPOSITION};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use homebeats_contracts::{DetailsResponse, ErrorResponse, MediaTicketResponse};
-use homebeats_core::{DomainError, Track};
+use homebeats_core::{DomainError, DomainResult, Track};
 use homebeats_middleware::{HttpError, PathParams};
 use jiff::Timestamp;
 use tower_http::services::ServeFile;
@@ -78,7 +78,7 @@ async fn stream(
     request: Request,
 ) -> Result<Response, HttpError> {
     let track = state.library.track(id).await?;
-    send(&state, &track, request).await
+    Ok(send(&state, &track, request).await?)
 }
 
 /// The same file, named for saving.
@@ -113,11 +113,8 @@ async fn download(
     Ok(response)
 }
 
-pub async fn send(
-    state: &AppState,
-    track: &Track,
-    request: Request,
-) -> Result<Response, HttpError> {
+/// The track's file, or the part of it the request asks for.
+pub async fn send(state: &AppState, track: &Track, request: Request) -> DomainResult<Response> {
     let content_type = track
         .properties
         .format

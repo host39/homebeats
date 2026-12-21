@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use homebeats_core::{
-    EditService, LibraryService, LookupService, LyricsService, PlaylistService, ScanService,
-    UploadService,
+    EditService, LibraryService, LookupService, LyricsService, PlayerService, PlaylistService,
+    ScanService, UploadService,
 };
 use homebeats_database::DbPool;
 use homebeats_media::MusicFolder;
@@ -10,16 +10,19 @@ use homebeats_security::MediaTickets;
 use tokio::sync::Semaphore;
 
 use crate::config::AppConfig;
+use crate::helpers::auth::Identity;
 
 /// Shared state handed to every handler via `State<AppState>`.
 #[derive(Clone)]
 pub struct AppState {
+    pub identity: Identity,
     pub config: Arc<AppConfig>,
     pub db: DbPool,
     pub edits: Arc<EditService>,
     pub library: Arc<LibraryService>,
     pub lookups: Arc<LookupService>,
     pub lyrics: Arc<LyricsService>,
+    pub players: Arc<PlayerService>,
     pub playlists: Arc<PlaylistService>,
     pub scans: Arc<ScanService>,
     pub uploads: Arc<UploadService>,
