@@ -46,7 +46,7 @@ Website `<head>`:
 Host39 neutrals with ember as the product accent. Contrast is WCAG 2.x against the canvas.
 
 | Token | Light | Dark | Use | Contrast |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | canvas | #F7F5F0 | #161D23 | Page background | |
 | surface | #FFFFFF | #1E272F | Cards, sheets, player bar | |
 | line | #DCE3E8 | #33404B | Dividers, progress track | |
