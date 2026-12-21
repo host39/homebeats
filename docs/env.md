@@ -19,7 +19,10 @@ Invalid or missing variables stop the process with a dotted key and every offend
 | `HOST` | No | `127.0.0.1` | Bind address (`0.0.0.0` in containers) |
 | `PORT` | No | `3000` | HTTP port |
 | `LOG_LEVEL` | No | `info` | `debug`, `info`, `warn`, or `error` |
-| `AUTH_DISABLED` | No | `true` for `local`, else `false` | `true` accepts every request (`NoopTokenVerifier`); `false` uses the configured `TokenVerifier`. Refused outside `local` |
+| `MUSIC_DIR` | Yes | none | Folder with the music files, shared by every account. The server creates it when it is missing and needs write access for uploads and deletes. An absolute path outside `local` |
+| `SCAN_INTERVAL_MINUTES` | No | `15` | Minutes between scans of `MUSIC_DIR` for files added, changed, or removed by hand. `0` scans at startup only |
+| `MAX_UPLOAD_MB` | No | `1024` | Largest file an upload may have |
+| `SECRET_KEY` | Yes | none | Signs [media tickets](./adr/006-music-library.md#streaming-and-media-tickets). 32 random bytes as base64url. A new value ends every open ticket. The sample's value is refused outside `local` |
 | `CORS_ALLOWED_ORIGINS` | No | none | Comma-separated origins browsers may call from, each exactly as the browser sends it: scheme, host, and a port unless it is the default (`https://app.example.com`, `tauri://localhost`). No wildcards, paths, or trailing slashes; an entry in another form stops the server at startup. `http://localhost` and `http://127.0.0.1` on any port are always allowed in `local` |
 | `AUTO_MIGRATE` | No | `true` | Apply pending migrations before listening. `false` requires [manually applied migrations](./deployment-container.md#migrations) and only verifies their history |
 | `DB_HOST` | Yes | none | Postgres host |
@@ -50,12 +53,30 @@ The manual commands and `seed` use the database connection settings above. Only 
 
 ## Authentication
 
-| `AUTH_DISABLED` | Behavior |
-| --- | --- |
-| `true` (default for `local`, refused elsewhere) | `NoopTokenVerifier`: every route passes; the caller is `dev-user` |
-| `false` | `RejectingTokenVerifier` placeholder: returns `401` until you wire a real provider |
+Accounts, sessions, and roles come from rsauth ([ADR-005](./adr/005-authentication-with-rsauth.md)). Its routes are under `/api/auth` and `/api/admin`.
 
-For applications that need sign-in, follow [ADR-005](./adr/005-authentication-with-rsauth.md) to integrate rsauth.
+| Variable | Default | Description |
+| --- | --- | --- |
+| `AUTH_ENCRYPTION_KEY` | required | Seals display names in the database. 32 random bytes as base64url. Losing it makes the stored names unreadable |
+| `AUTH_OPAQUE_SETUP` | required while `password` is in `AUTH_METHODS` | Server half of every password record. Losing or replacing it makes every password fail, so back it up |
+| `AUTH_METHODS` | `password` | Sign-in methods, comma-separated: `password`, `oidc` |
+| `AUTH_SETUP_TOKEN` | random, logged once at startup (`rsauth.setup.token-issued`) | Token that makes the first account the administrator, 16 or more characters |
+| `AUTH_REGISTRATION` | `off` | Registration after the first account: `off`, `pending` (an administrator approves each), or `open`. The sample sets `open` |
+| `AUTH_ACCESS_TOKENS` | `true` | Personal access tokens, which scripts and assistants sign in with |
+| `AUTH_TRUSTED_PROXIES` | none | Addresses or CIDRs whose `X-Forwarded-For` is trusted. List the reverse proxy, or every client shares one address in the sign-in limits |
+| `AUTH_OIDC_ISSUER`, `AUTH_OIDC_CLIENT_ID` | none | OpenID Connect provider such as Authelia, required while `oidc` is in `AUTH_METHODS` |
+
+The remaining `AUTH_*` settings are in the [rsauth reference](https://github.com/atb00ker/rsauth/blob/main/docs/reference.md).
+
+Roles decide who may change the library: everyone who is signed in can listen and upload, people delete their own uploads, and managers and administrators delete any track and start scans.
+
+### Generate the Secrets
+
+`server secrets` prints new values for `SECRET_KEY`, `AUTH_ENCRYPTION_KEY`, and `AUTH_OPAQUE_SETUP`. Run it once per deployment and keep the result in the secret store.
+
+```bash
+docker run --rm homebeats-api secrets
+```
 
 Public routes (no token required): `/`, `/health`, `/health/ready`. In `local`, `/doc` and `/ui` are open too; elsewhere they do not exist ([OpenAPI](./openapi.md)).
 

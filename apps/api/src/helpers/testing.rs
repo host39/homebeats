@@ -1,19 +1,25 @@
 //! Helpers for colocated route tests.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
-use axum::body::Body;
-use axum::http::{HeaderMap, Request, StatusCode};
-use homebeats_core::{Environment, LogLevel, TokenVerifier};
-use homebeats_database::{DbConfig, DbSsl};
+use axum::body::{Body, Bytes};
+use axum::http::header::AUTHORIZATION;
+use axum::http::{HeaderMap, Method, Request, StatusCode};
+use homebeats_core::{Environment, LogLevel};
+use homebeats_database::operations::migrate;
+use homebeats_database::{DbConfig, DbPool, DbSsl};
+use homebeats_media::MusicFolder;
+use homebeats_security::SecretKey;
 use http_body_util::BodyExt;
 use serde_json::Value;
+use tempfile::TempDir;
 use tower::ServiceExt;
 
-use crate::config::AppConfig;
-use crate::{AppDependencies, create_app};
+use crate::config::{AppConfig, AppState};
+use crate::helpers::auth::Identity;
+use crate::helpers::auth::testing::{self as auth, config as identity_config};
+use crate::{App, AppDependencies, create_app};
 
 /// Local config whose database is unreachable (port 1), so readiness reports `down`.
 pub fn config() -> AppConfig {
@@ -22,7 +28,6 @@ pub fn config() -> AppConfig {
         host: "127.0.0.1".to_owned(),
         port: 3000,
         log_level: LogLevel::Error,
-        auth_disabled: true,
         auto_migrate: false,
         cors_allowed_origins: Vec::new(),
         db: DbConfig {
@@ -35,25 +40,102 @@ pub fn config() -> AppConfig {
             pool_max: 1,
             connection_timeout: Duration::from_millis(500),
         },
+        identity: identity_config(),
+        secret_key: SecretKey::parse("BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc")
+            .expect("valid key"),
+        music_dir: std::env::temp_dir(),
+        scan_interval: None,
+        max_upload_bytes: 64 * 1024,
     }
 }
 
-pub fn app_with(config: AppConfig, token_verifier: Option<Arc<dyn TokenVerifier>>) -> Router {
-    let db = homebeats_database::create_pool(&config.db);
-    create_app(AppDependencies {
+/// The app without Postgres: rsauth in memory and an empty music folder.
+pub async fn app_with(config: AppConfig) -> Router {
+    let folder = tempfile::tempdir().expect("temporary folder");
+    let app = create_app(AppDependencies {
+        db: homebeats_database::create_pool(&config.db),
         config,
-        db,
-        token_verifier,
-    })
+        identity: auth::identity().await,
+        music: MusicFolder::open(folder.path()).expect("opened"),
+    });
+    app.router
 }
 
-pub fn app() -> Router {
-    app_with(config(), None)
+pub async fn app() -> Router {
+    app_with(config()).await
+}
+
+/// The whole app on a throwaway database and music folder.
+pub struct TestServer {
+    pub router: Router,
+    pub state: AppState,
+    pub identity: Identity,
+    pub folder: TempDir,
+}
+
+impl TestServer {
+    /// `db` comes from `#[sqlx::test(migrations = false)]`.
+    pub async fn start(db: DbPool) -> Self {
+        migrate::prepare(&db, true).await.expect("migrated");
+        let config = config();
+        let identity = Identity::start(db.clone(), &config.identity)
+            .await
+            .expect("rsauth on Postgres");
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let App { router, state } = create_app(AppDependencies {
+            config,
+            db,
+            identity: identity.clone(),
+            music: MusicFolder::open(folder.path()).expect("opened"),
+        });
+        Self {
+            router,
+            state,
+            identity,
+            folder,
+        }
+    }
+
+    pub async fn register(&self, username: &str) -> String {
+        auth::register(&self.identity, username).await
+    }
+
+    pub async fn call(
+        &self,
+        method: Method,
+        uri: &str,
+        token: &str,
+        body: impl Into<Body>,
+    ) -> TestResponse {
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header(AUTHORIZATION, format!("Bearer {token}"))
+            .body(body.into())
+            .expect("request");
+        send(self.router.clone(), request).await
+    }
+
+    pub async fn get(&self, uri: &str, token: &str) -> TestResponse {
+        self.call(Method::GET, uri, token, Body::empty()).await
+    }
+
+    /// Uploads one WAV file titled `title` and returns the answer.
+    pub async fn upload(&self, title: &str, token: &str) -> TestResponse {
+        self.call(
+            Method::POST,
+            "/api/v1/tracks?fileName=song.wav",
+            token,
+            homebeats_media::testing::wav(Some(title)),
+        )
+        .await
+    }
 }
 
 pub struct TestResponse {
     pub status: StatusCode,
     pub headers: HeaderMap,
+    pub bytes: Bytes,
     pub body: Value,
 }
 
@@ -71,6 +153,7 @@ pub async fn send(app: Router, request: Request<Body>) -> TestResponse {
         status,
         headers,
         body: serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        bytes,
     }
 }
 

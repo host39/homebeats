@@ -10,20 +10,23 @@ Build from the repository root after reviewing the embedded SQL in `packages/dat
 docker build -f apps/api/Dockerfile -t homebeats-api .
 ```
 
-Create the PostgreSQL database first. Store the [API environment](./env.md) outside the repository, for example in a protected `/etc/homebeats/api.env` file. Set `ENVIRONMENT=production`, keep authentication enabled and supply `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`. Use a hostname reachable from the container. PostgreSQL TLS verification defaults to on in production. For a private CA, mount its certificate read-only and set `DB_SSL_ROOT_CERT` to the path inside the container.
+Create the PostgreSQL database first. Store the [API environment](./env.md) outside the repository, for example in a protected `/etc/homebeats/api.env` file. Set `ENVIRONMENT=production` and `MUSIC_DIR=/music`, add the [generated secrets](./env.md#generate-the-secrets) and supply `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`. Use a hostname reachable from the container. PostgreSQL TLS verification defaults to on in production. For a private CA, mount its certificate read-only and set `DB_SSL_ROOT_CERT` to the path inside the container.
 
 For a reverse proxy running on the host, publish the HTTP port on loopback.
 
 ```bash
 docker run -d --name homebeats-api --read-only \
   --env-file /etc/homebeats/api.env \
+  -v /srv/music:/music \
   -p 127.0.0.1:3000:3000 homebeats-api
 curl --fail http://127.0.0.1:3000/health/ready
 ```
 
+The music folder must be writable for UID `10001`, since uploads and deletes change it. Back it up together with the database and the secrets. The folder alone brings the library back after a scan, without accounts.
+
 Run the probe once the server logs `api.server.listening`. Terminate TLS at the proxy and forward requests to `http://127.0.0.1:3000`. For a proxy in Docker, use a shared private network and forward to `http://homebeats-api:3000` without publishing the port. Keep the API off the public network.
 
-The server closes a connection that has not sent its request headers within 10 seconds, holds at most 1,024 connections at once (more wait to be accepted), and answers `408` with `REQUEST_TIMEOUT` when a request, including reading its body, takes longer than 30 seconds (`Limits` in `apps/api/src/helpers/serve.rs`, `REQUEST_TIMEOUT` in `packages/middleware/src/deadline.rs`). Change those values for long uploads or busy servers; the proxy's own timeouts should not be shorter.
+The server closes a connection that has not sent its request headers within 10 seconds, holds at most 1,024 connections at once (more wait to be accepted), and answers `408` with `REQUEST_TIMEOUT` when a request, including reading its body, takes longer than 30 seconds (`Limits` in `apps/api/src/helpers/serve.rs`, `REQUEST_TIMEOUT` in `packages/middleware/src/deadline.rs`). Uploads have no such limit: they end when the client sends nothing for 30 seconds or exceeds `MAX_UPLOAD_MB`. Let the proxy accept bodies of that size and pass them on without buffering, keep its own timeouts no shorter, and list its address in `AUTH_TRUSTED_PROXIES`.
 
 ## Migrations
 
@@ -37,7 +40,7 @@ docker run --rm --read-only --env-file /etc/homebeats/migrate.env homebeats-api 
 
 This invokes `/server migrate` and exits. Supply the same database and environment settings as the API with a user allowed to apply SQL. Only set `DB_READONLY_USER` and `DB_READONLY_PASSWORD` on this command if you also want to manage the readonly role.
 
-Set `AUTO_MIGRATE=false` in the API environment and grant the runtime user `SELECT` on `_sqlx_migrations` alongside its application permissions. This mode requires an exact match between successful migration records and the embedded versions and checksums. Even an empty starter needs the history table created by the manual command. Missing history, a mismatch or a database failure stops startup before the server listens.
+Set `AUTO_MIGRATE=false` in the API environment and grant the runtime user `SELECT` on `_sqlx_migrations` and `auth._sqlx_migrations` alongside its application permissions. This mode requires an exact match between successful migration records and the embedded versions and checksums. Even an empty starter needs the history table created by the manual command. Missing history, a mismatch or a database failure stops startup before the server listens.
 
 ## Health Checks
 

@@ -1,0 +1,22 @@
+meta {
+  name: 02-01 Upload Needs a Session
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/tracks?fileName=song.mp3
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.body.code: eq UNAUTHORIZED
+}
+
+docs {
+  **Endpoint:** `POST /api/v1/tracks`
+
+  **This test verifies:** uploads are refused before the file is read.
+}

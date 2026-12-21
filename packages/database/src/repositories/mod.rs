@@ -1,5 +1,5 @@
-//! `sqlx` implementations of the repository traits (ports) defined in `homebeats-core`.
-//!
-//! Add one module per aggregate, for example `widgets/sqlx_widget_repository.rs` exposing
-//! `SqlxWidgetRepository`, and re-export it here. Map driver errors with
-//! `DomainError::internal("database.<area>.<operation>.failed", error)`.
+//! `sqlx` implementations of the repository traits in `homebeats-core`.
+
+mod library;
+
+pub use crate::repositories::library::SqlxLibraryRepository;

@@ -1,0 +1,28 @@
+[package]
+name = "homebeats-media"
+description = "The music folder on disk: listing, reading tags, receiving uploads."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# Test audio, for the tests of other crates.
+testing = []
+
+[dependencies]
+async-trait = { workspace = true }
+homebeats-core = { workspace = true }
+jiff = { workspace = true }
+lofty = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true, features = ["fs", "io-util", "rt"] }
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["v7"] }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

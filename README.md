@@ -37,6 +37,8 @@ The API applies pending PostgreSQL migrations before listening. For manual deplo
 
 Open <http://localhost:4000>. The home page calls the API's `/health` endpoint and shows its status. In `local`, the OpenAPI document is at <http://localhost:3000/doc> and Swagger UI at <http://localhost:3000/ui>.
 
+Put music into `music/` in the repository root, or upload it through the API. The first account needs the setup token from `apps/api/.env.local`.
+
 For a single app:
 
 ```bash
@@ -84,7 +86,9 @@ See [local checks](CLAUDE.md#local-checks) for Postgres and Bruno integration te
 | `apps/web` | `@homebeats/web` | Rsbuild and React Router SPA |
 | `packages/core` | `homebeats-core` | Domain entities, services, ports, shared errors and types |
 | `packages/database` | `homebeats-database` | Postgres pool, env, migrations, seed, sqlx repositories |
-| `packages/middleware` | `homebeats-middleware` | CORS, auth guard (real authentication: rsauth, [ADR-005](./docs/adr/005-authentication-with-rsauth.md)), error handler, request id, request logger |
+| `packages/media` | `homebeats-media` | The music folder: listing, reading tags, receiving uploads |
+| `packages/middleware` | `homebeats-middleware` | CORS, deadlines, error handler, request extractors, request id, request logger |
+| `packages/security` | `homebeats-security` | Secret key and signed media tickets |
 | `packages/logger` | `homebeats-logger` | tracing subscriber (readable locally, JSON elsewhere) |
 | `packages/contracts` | `homebeats-contracts` + `@homebeats/contracts` | Shared DTOs: OpenAPI schemas, TypeScript bindings, Zod schemas |
 
@@ -103,6 +107,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Contracts shared with the web app**: [docs/adr/004-contracts-and-type-sharing.md](./docs/adr/004-contracts-and-type-sharing.md)
 - **Migrations and seed**: [docs/adr/002-database-migrations-and-seed.md](./docs/adr/002-database-migrations-and-seed.md)
 - **Authentication**: [docs/adr/005-authentication-with-rsauth.md](./docs/adr/005-authentication-with-rsauth.md) (use rsauth, never hand-rolled auth)
+- **Music library**: [docs/adr/006-music-library.md](./docs/adr/006-music-library.md) (folder, scans, uploads, streaming)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS

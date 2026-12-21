@@ -10,69 +10,88 @@ pub mod routes;
 use std::sync::Arc;
 
 use axum::Router;
-use axum::middleware::{from_fn, from_fn_with_state};
-use homebeats_core::{NoopTokenVerifier, RejectingTokenVerifier, TokenVerifier};
+use axum::middleware::from_fn;
+use homebeats_core::{LibraryRepository, LibraryService, MusicStore, ScanService, UploadService};
 use homebeats_database::DbPool;
+use homebeats_database::repositories::SqlxLibraryRepository;
+use homebeats_media::MusicFolder;
 use homebeats_middleware::{
-    CorsOptions, auth, cors, deadline, not_found, request_id, request_logger, security_headers,
+    CorsOptions, cors, not_found, request_id, request_logger, security_headers,
 };
+use homebeats_security::MediaTickets;
+use tokio::sync::{Mutex, Semaphore};
 
 pub use crate::config::{AppConfig, AppState};
+use crate::helpers::auth::Identity;
+
+/// Uploads received at once. Each keeps a file and a connection open.
+const MAX_UPLOADS: usize = 8;
 
 pub struct AppDependencies {
     pub config: AppConfig,
     pub db: DbPool,
-    /// Overrides the verifier chosen from `AUTH_DISABLED`. Pass a real implementation here when
-    /// the project adds authentication.
-    pub token_verifier: Option<Arc<dyn TokenVerifier>>,
+    pub identity: Identity,
+    pub music: MusicFolder,
 }
 
-pub fn create_app(dependencies: AppDependencies) -> Router {
+/// The app and the state its background tasks share.
+pub struct App {
+    pub router: Router,
+    pub state: AppState,
+}
+
+pub fn create_app(dependencies: AppDependencies) -> App {
     let AppDependencies {
         config,
         db,
-        token_verifier,
+        identity,
+        music,
     } = dependencies;
 
-    let verifier = token_verifier.unwrap_or_else(|| default_verifier(&config));
     let cors_options = CorsOptions {
         allow_localhost: config.environment.is_local(),
         allowed_origins: config.cors_allowed_origins.clone(),
     };
+    let library: Arc<dyn LibraryRepository> = Arc::new(SqlxLibraryRepository::new(db.clone()));
+    let store: Arc<dyn MusicStore> = Arc::new(music.clone());
+    let changes = Arc::new(Mutex::new(()));
     let state = AppState {
+        library: Arc::new(LibraryService::new(
+            Arc::clone(&library),
+            Arc::clone(&store),
+            Arc::clone(&changes),
+        )),
+        scans: Arc::new(ScanService::new(
+            Arc::clone(&library),
+            Arc::clone(&store),
+            Arc::clone(&changes),
+        )),
+        uploads: Arc::new(UploadService::new(library, store, changes)),
+        upload_slots: Arc::new(Semaphore::new(MAX_UPLOADS)),
+        music,
+        tickets: MediaTickets::new(&config.secret_key),
         config: Arc::new(config),
         db,
     };
 
-    let (router, openapi) = routes::router().split_for_parts();
+    let (router, openapi) = routes::router(&identity, &state.tickets).split_for_parts();
+    let router = router.fallback(not_found);
 
-    // `layer` wraps everything added before it, so the last layer is the outermost. The docs
-    // routes join after the guard: they exist only in `local` and need no token there.
-    let guarded = router
-        .fallback(not_found)
-        .layer(from_fn_with_state(verifier, auth));
+    // `layer` wraps everything added before it, so the last layer is the outermost.
     #[cfg(feature = "docs")]
-    let guarded = if state.config.environment.is_local() {
-        guarded.merge(routes::docs::router(openapi))
+    let router = if state.config.environment.is_local() {
+        router.merge(routes::docs::router(openapi))
     } else {
-        guarded
+        router
     };
     #[cfg(not(feature = "docs"))]
     drop(openapi);
 
-    guarded
-        .layer(from_fn(deadline))
+    let router = router
         .layer(from_fn(request_logger))
         .layer(from_fn(request_id))
         .layer(from_fn(security_headers))
         .layer(cors(cors_options))
-        .with_state(state)
-}
-
-fn default_verifier(config: &AppConfig) -> Arc<dyn TokenVerifier> {
-    if config.auth_disabled {
-        Arc::new(NoopTokenVerifier)
-    } else {
-        Arc::new(RejectingTokenVerifier)
-    }
+        .with_state(state.clone());
+    App { router, state }
 }

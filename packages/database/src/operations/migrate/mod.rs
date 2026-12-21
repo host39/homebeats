@@ -11,7 +11,12 @@ use crate::types::DbPool;
 
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
+/// rsauth's `auth` schema comes first, because Homebeats' tables reference `auth.users`. With
+/// `auto_migrate` off, rsauth checks its own schema when the API starts it.
 pub async fn prepare(pool: &DbPool, auto_migrate: bool) -> Result<(), BoxError> {
+    if auto_migrate {
+        rsauth::migrate(pool).await?;
+    }
     reconcile(pool, &MIGRATOR, auto_migrate).await?;
     tracing::info!(auto_migrate, "database.migrations.ready");
     Ok(())

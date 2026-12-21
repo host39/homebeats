@@ -1,8 +1,9 @@
 //! Request extractors that fail with the shared error body instead of axum's plain text.
 
 use axum::extract::rejection::JsonRejection;
-use axum::extract::{FromRequest, Request};
+use axum::extract::{FromRequest, FromRequestParts, Path, Query, Request};
 use axum::http::StatusCode;
+use axum::http::request::Parts;
 use homebeats_contracts::ErrorResponse;
 use homebeats_core::DomainError;
 use serde::de::DeserializeOwned;
@@ -43,6 +44,44 @@ fn reject(rejection: &JsonRejection) -> HttpError {
             ),
         },
         _ => HttpError::Domain(DomainError::validation(rejection.body_text())),
+    }
+}
+
+/// Query parameters. Use instead of `axum::extract::Query`, which answers in plain text.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct QueryParams<T>(pub T);
+
+impl<S, T> FromRequestParts<S> for QueryParams<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned,
+{
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        match Query::<T>::from_request_parts(parts, state).await {
+            Ok(Query(value)) => Ok(Self(value)),
+            Err(rejection) => Err(DomainError::validation(rejection.body_text()).into()),
+        }
+    }
+}
+
+/// Path parameters. Use instead of `axum::extract::Path`, which answers in plain text.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PathParams<T>(pub T);
+
+impl<S, T> FromRequestParts<S> for PathParams<T>
+where
+    S: Send + Sync,
+    T: DeserializeOwned + Send,
+{
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        match Path::<T>::from_request_parts(parts, state).await {
+            Ok(Path(value)) => Ok(Self(value)),
+            Err(rejection) => Err(DomainError::validation(rejection.body_text()).into()),
+        }
     }
 }
 
