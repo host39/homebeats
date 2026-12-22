@@ -21,6 +21,7 @@ In development. The server and the web app work; the Android, iOS and desktop ap
 - Rust stable (see `rust-toolchain.toml`; rustup installs it on first build)
 - Node.js 22 (see `.nvmrc`) and pnpm 10
 - Docker (for the local Postgres database)
+- The wasm32 target and the `wasm-bindgen` CLI, which `make tools` installs
 - Make (optional, recommended)
 - Optional: [`watchexec`](https://github.com/watchexec/watchexec) (`cargo install --locked watchexec-cli`) to restart the API on change
 
@@ -29,6 +30,7 @@ In development. The server and the web app work; the Android, iOS and desktop ap
 ## Quick Start
 
 ```bash
+make tools          # once: the wasm32 target and the wasm-bindgen CLI
 make setup          # install, copy .env.local files, start Postgres, migrate + seed
 make dev            # Postgres, API on :3000 + web on :4000
 ```
@@ -52,7 +54,8 @@ make dev-web        # web only on :4000
 
 | Command | Description |
 | --- | --- |
-| `make install` | Install pnpm and Cargo dependencies |
+| `make tools` | Install the wasm32 target and the `wasm-bindgen` CLI in the pinned version |
+| `make install` | Install pnpm and Cargo dependencies, and build the key vault |
 | `make update` | Update dependencies within semver ranges |
 | `make update-latest` | Update pnpm dependencies to latest stable; bump Cargo versions in `Cargo.toml` by hand |
 | `make setup` | Install, copy env, start DB, migrate, seed |
@@ -64,6 +67,7 @@ make dev-web        # web only on :4000
 | `make migrations` | Scaffold a migration pair (`name=create_widgets`) |
 | `make contracts` | Regenerate TypeScript bindings from the Rust contracts |
 | `pnpm db:stop` / `pnpm db:reset` | Stop or reset the Postgres container |
+| `make vault` | Build RSAuth's key vault for the browser |
 | `make test` | Rust and TypeScript unit tests |
 | `make check` | Format, lint, type-check, run unit tests, and check dependency boundaries |
 | `make audit` | Dependency advisories, licenses, and sources by `deny.toml`, plus `pnpm audit --prod` (needs [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and the network; the Security workflow runs the same) |
@@ -96,6 +100,7 @@ See [local checks](CLAUDE.md#local-checks) for Postgres and Bruno integration te
 | `packages/native` | `homebeats-native` | What the Tauri apps share, and their own Cargo workspace |
 | `packages/offline` | `homebeats-offline` | Offline music for the native apps: follows changes, keeps the chosen files |
 | `packages/security` | `homebeats-security` | Secret key, signed media tickets and share links, sealed player passwords |
+| `packages/vault` | `homebeats-vault` | RSAuth's key vault as WebAssembly for the web app |
 | `packages/logger` | `homebeats-logger` | tracing subscriber (readable locally, JSON elsewhere) |
 | `packages/contracts` | `homebeats-contracts` + `@homebeats/contracts` | Shared DTOs: OpenAPI schemas, TypeScript bindings, Zod schemas |
 
@@ -124,6 +129,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Sharing**: [docs/adr/013-sharing.md](./docs/adr/013-sharing.md) (links for people without an account)
 - **Web app**: [docs/adr/014-web-app.md](./docs/adr/014-web-app.md) (how it is served, and what stays on the device)
 - **Native apps**: [docs/adr/015-native-apps.md](./docs/adr/015-native-apps.md) (the web app in a window, music on the device)
+- **Play history**: [docs/adr/016-play-history.md](./docs/adr/016-play-history.md) (encrypted end to end, and what the server can still read)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS

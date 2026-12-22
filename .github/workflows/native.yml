@@ -12,6 +12,7 @@ on:
       - "packages/media/**"
       - "packages/native/**"
       - "packages/offline/**"
+      - "packages/vault/**"
       - "native.mk"
       - "scripts/smoke-desktop.sh"
       - ".github/workflows/native.yml"
@@ -26,6 +27,7 @@ on:
       - "packages/media/**"
       - "packages/native/**"
       - "packages/offline/**"
+      - "packages/vault/**"
       - "native.mk"
       - "scripts/smoke-desktop.sh"
       - ".github/workflows/native.yml"
@@ -79,13 +81,15 @@ jobs:
 
       # rustup ships with the runner, so no third-party action sets up Rust.
       - name: Setup Rust
-        run: rustup toolchain install stable --profile minimal --no-self-update --component clippy,rustfmt
+        run: rustup toolchain install stable --profile minimal --no-self-update --component clippy,rustfmt --target wasm32-unknown-unknown
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: native
-          workspaces: packages/native -> target
+          workspaces: |
+            packages/native -> target
+            . -> target
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -96,8 +100,19 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
+      - name: Read the wasm-bindgen version
+        id: bindgen
+        run: echo "version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen CLI
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
+          bash packages/vault/scripts/build.sh
 
       - name: Check the app (rustfmt, Clippy, tests)
         if: runner.os == 'Linux'
@@ -142,13 +157,15 @@ jobs:
 
       # rustup ships with the runner, so no third-party action sets up Rust.
       - name: Setup Rust
-        run: rustup toolchain install stable --profile minimal --no-self-update --target aarch64-linux-android,x86_64-linux-android
+        run: rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown,aarch64-linux-android,x86_64-linux-android
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: android
-          workspaces: packages/native -> target
+          workspaces: |
+            packages/native -> target
+            . -> target
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -159,8 +176,19 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
+      - name: Read the wasm-bindgen version
+        id: bindgen
+        run: echo "version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen CLI
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: |
+          pnpm install --frozen-lockfile
+          bash packages/vault/scripts/build.sh
 
       # The debug build opens its web view for the test. The release build is for phones.
       - name: Build the APKs

@@ -10,6 +10,10 @@ pub mod ports;
 pub mod shared;
 
 // Domains
+pub use crate::domains::history::{
+    AccountKeys, Chapter, ChapterVersion, HistoryRepository, HistoryService, MAX_CHAPTERS,
+    MAX_SEALED_BYTES, NewChapter,
+};
 pub use crate::domains::imports::{
     ImportItem, ImportJob, ImportOutcome, ImportRequest, ImportService, ImportState,
     SourceDownload, SourceImporter, SourceItem,

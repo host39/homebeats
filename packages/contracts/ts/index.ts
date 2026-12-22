@@ -5,6 +5,8 @@
 import type { AlbumResponse } from "@contracts/generated/AlbumResponse";
 import type { ArtistResponse } from "@contracts/generated/ArtistResponse";
 import type { ChangesResponse } from "@contracts/generated/ChangesResponse";
+import type { ChapterResponse } from "@contracts/generated/ChapterResponse";
+import type { ChapterVersionResponse } from "@contracts/generated/ChapterVersionResponse";
 import type { DeviceResponse } from "@contracts/generated/DeviceResponse";
 import type { Downloads } from "@contracts/generated/Downloads";
 import type { EditedTracksResponse } from "@contracts/generated/EditedTracksResponse";
@@ -75,6 +77,7 @@ export type { PlaylistResponse } from "@contracts/generated/PlaylistResponse";
 export type { ReadyResponse } from "@contracts/generated/ReadyResponse";
 export type { ReleaseSuggestionResponse } from "@contracts/generated/ReleaseSuggestionResponse";
 export type { RenamePlaylistRequest } from "@contracts/generated/RenamePlaylistRequest";
+export type { SaveChapterRequest } from "@contracts/generated/SaveChapterRequest";
 export type { SaveLyricsRequest } from "@contracts/generated/SaveLyricsRequest";
 export type { ScanResponse } from "@contracts/generated/ScanResponse";
 export type { SearchResponse } from "@contracts/generated/SearchResponse";
@@ -340,6 +343,16 @@ export const sharedMusicResponseSchema = z.object({
   expiresAt: z.string(),
   tracks: z.array(sharedTrackResponseSchema),
 }) satisfies z.ZodType<SharedMusicResponse>;
+
+export const chapterVersionResponseSchema = z.object({
+  id: z.string(),
+  version: z.string(),
+  kid: z.string(),
+}) satisfies z.ZodType<ChapterVersionResponse>;
+
+export const chapterResponseSchema = chapterVersionResponseSchema.extend({
+  sealed: z.string(),
+}) satisfies z.ZodType<ChapterResponse>;
 
 const selectionSchema = z.object({
   artists: z.array(z.string()),

@@ -3,13 +3,14 @@
 
 use std::time::Duration;
 
+use async_trait::async_trait;
 use axum::extract::{FromRequestParts, Query, Request, State};
 use axum::http::Method;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use homebeats_core::{Actor, BoxError, DomainError, DomainResult, UserId};
+use homebeats_core::{AccountKeys, Actor, BoxError, DomainError, DomainResult, UserId};
 use homebeats_database::{DbPool, Env};
 use homebeats_middleware::HttpError;
 use homebeats_security::{MediaTickets, SecretKey};
@@ -28,11 +29,14 @@ pub struct IdentityConfig(AuthConfig);
 
 impl IdentityConfig {
     /// Fails with the name of every invalid variable. Personal access tokens are on unless
-    /// `AUTH_ACCESS_TOKENS` says otherwise: the MCP server and scripts sign in with them.
+    /// `AUTH_ACCESS_TOKENS` says otherwise: the MCP server and scripts sign in with them. So is
+    /// the vault unless `AUTH_VAULT` says otherwise: play histories need its key.
     pub fn parse(env: &Env) -> Result<Self, Vec<&'static str>> {
         let mut variables = env.vars().clone();
-        if env.get("AUTH_ACCESS_TOKENS").is_none() {
-            variables.insert("AUTH_ACCESS_TOKENS".to_owned(), "true".to_owned());
+        for wanted in ["AUTH_ACCESS_TOKENS", "AUTH_VAULT"] {
+            if env.get(wanted).is_none() {
+                variables.insert(wanted.to_owned(), "true".to_owned());
+            }
         }
         let config = AuthConfig::parse(&variables).map_err(|error| error.fields)?;
         // rsauth's Postgres storage needs it, and would only say so once the server starts.
@@ -146,6 +150,21 @@ impl Identity {
     }
 }
 
+#[async_trait]
+impl AccountKeys for Identity {
+    async fn admit(&self, account: UserId, kid: &str) -> DomainResult<()> {
+        let status = match self.0.vault() {
+            Some(vault) => vault
+                .status(rsauth::UserId::from(account.0))
+                .await
+                .map_err(|error| DomainError::internal("api.auth.vault.failed", error))?,
+            None => None,
+        };
+        rsauth::admit(status.as_ref(), Some(kid))
+            .map_err(|refusal| DomainError::business_rule(refusal.to_string(), refusal.code()))
+    }
+}
+
 /// Tells a refused caller (`None`) from a check that failed.
 fn known(result: Result<Caller, AuthError>) -> DomainResult<Option<Caller>> {
     match result {
@@ -255,6 +274,7 @@ pub(crate) mod testing {
     use homebeats_database::Env;
     use rsauth::opaque::Registration;
     use rsauth::testing::Fakes;
+    use rsauth::vault::{Keys, OsRandom, RecoveryKey, new_id};
     use rsauth::{AuthConfig, ClientInfo, NewAccessToken, RsAuth, Scope};
 
     use crate::helpers::auth::{Identity, IdentityConfig};
@@ -333,6 +353,22 @@ pub(crate) mod testing {
             .await
             .expect("created");
         created.token.expose().to_owned()
+    }
+
+    /// The body that turns encryption on, as an app sends it to `/api/auth/vault`.
+    pub fn new_vault() -> serde_json::Value {
+        let keys = Keys::generate(&mut OsRandom);
+        let recovery_key = RecoveryKey::generate(&mut OsRandom);
+        let slot = keys
+            .recovery(
+                &mut OsRandom,
+                &new_id(&mut OsRandom),
+                "Recovery Key",
+                &recovery_key,
+            )
+            .expect("wrapped");
+        let vault = keys.create(vec![slot], 1).expect("sealed");
+        serde_json::to_value(vault).expect("json")
     }
 
     /// Disables an account, as an administrator would.

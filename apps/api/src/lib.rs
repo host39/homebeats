@@ -13,14 +13,14 @@ use axum::Router;
 use axum::extract::Request;
 use axum::middleware::from_fn;
 use homebeats_core::{
-    EditService, ImportService, LibraryRepository, LibraryService, LookupService, LyricsService,
-    MusicCatalog, MusicStore, PlayerService, PlaylistRepository, PlaylistService, ScanService,
-    ShareService, SourceImporter, UploadService,
+    EditService, HistoryService, ImportService, LibraryRepository, LibraryService, LookupService,
+    LyricsService, MusicCatalog, MusicStore, PlayerService, PlaylistRepository, PlaylistService,
+    ScanService, ShareService, SourceImporter, UploadService,
 };
 use homebeats_database::DbPool;
 use homebeats_database::repositories::{
-    SqlxLibraryRepository, SqlxPlayerPasswordRepository, SqlxPlaylistRepository,
-    SqlxShareRepository,
+    SqlxHistoryRepository, SqlxLibraryRepository, SqlxPlayerPasswordRepository,
+    SqlxPlaylistRepository, SqlxShareRepository,
 };
 use homebeats_media::MusicFolder;
 use homebeats_middleware::{
@@ -93,6 +93,10 @@ pub fn create_app(dependencies: AppDependencies) -> App {
             Arc::clone(&library),
             Arc::clone(&store),
             Arc::clone(&changes),
+        )),
+        history: Arc::new(HistoryService::new(
+            Arc::new(SqlxHistoryRepository::new(db.clone())),
+            Arc::new(identity.clone()),
         )),
         players: Arc::new(PlayerService::new(
             Arc::new(SqlxPlayerPasswordRepository::new(db.clone())),

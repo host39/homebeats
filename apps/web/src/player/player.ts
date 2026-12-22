@@ -5,6 +5,7 @@ import type { TrackResponse } from "@homebeats/contracts";
 import { getToken, subscribeToken } from "@web/auth/token";
 import { log } from "@web/logging";
 import { applyEqualizer, BANDS, type Equalizer, FLAT, wakeEqualizer } from "@web/player/equalizer";
+import { jump, listen, pauseListening, startListening, stopListening } from "@web/player/listening";
 import { listenToControls, type Playback, showPlayback } from "@web/player/playback";
 import {
   append,
@@ -107,6 +108,8 @@ let state = restore();
 let audio: HTMLAudioElement | undefined;
 /** The queue key whose file the audio element has. */
 let loaded: string | undefined;
+/** The queue key that the history of plays listens to. */
+let heard: string | undefined;
 /** Counts loads, so that a slow one does not replace a later one. */
 let load = 0;
 /** The queue key that already got a second try with a new ticket. */
@@ -165,13 +168,18 @@ function element(): HTMLAudioElement {
   created.crossOrigin = "anonymous";
   created.volume = state.volume;
   created.addEventListener("timeupdate", () => {
-    if (loaded === current(state.queue)?.key) update({ position: created.currentTime });
+    if (loaded !== current(state.queue)?.key) return;
+    listen(created.currentTime);
+    update({ position: created.currentTime });
   });
   created.addEventListener("durationchange", () => {
     if (Number.isFinite(created.duration)) update({ duration: created.duration });
   });
   created.addEventListener("play", () => update({ playing: true }));
-  created.addEventListener("pause", () => update({ playing: false }));
+  created.addEventListener("pause", () => {
+    pauseListening();
+    update({ playing: false });
+  });
   created.addEventListener("ended", () => advance(true));
   created.addEventListener("error", () => void recover());
   audio = created;
@@ -202,6 +210,8 @@ async function play(position = 0): Promise<void> {
   const mine = load;
   if (!item) {
     loaded = undefined;
+    heard = undefined;
+    stopListening();
     player.pause();
     player.removeAttribute("src");
     update({ playing: false, position: 0, duration: 0 });
@@ -212,6 +222,10 @@ async function play(position = 0): Promise<void> {
     const ticket = await getTicket();
     if (mine !== load) return;
     loaded = item.key;
+    // A second try goes on with the same play.
+    if (heard === item.key && position > 0) jump();
+    else startListening(item.track);
+    heard = item.key;
     player.src = streamUrl(item.track.id, ticket);
     if (position > 0) player.currentTime = position;
     wakeEqualizer();
@@ -301,6 +315,7 @@ export function skipPrevious(): void {
 
 export function seek(seconds: number): void {
   const position = Math.min(Math.max(seconds, 0), state.duration);
+  jump();
   if (loaded === current(state.queue)?.key) element().currentTime = position;
   update({ position });
   announce();

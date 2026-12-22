@@ -12,6 +12,7 @@ pub mod edits;
 pub mod envelopes;
 pub mod error;
 pub mod health;
+pub mod history;
 pub mod imports;
 pub mod library;
 pub mod players;
@@ -29,6 +30,9 @@ pub use crate::edits::{
 pub use crate::envelopes::{DetailsResponse, ListResponse};
 pub use crate::error::ErrorResponse;
 pub use crate::health::{HealthResponse, ReadyResponse};
+pub use crate::history::{
+    ChapterResponse, ChapterVersionResponse, DeleteChapterQuery, SaveChapterRequest,
+};
 pub use crate::imports::{
     ImportItemResponse, ImportItemStatus, ImportResponse, ImportStatus, StartImportRequest,
 };

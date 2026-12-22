@@ -15,6 +15,7 @@ const path = {
   folder: (folder: string) => (folder ? `/folders?in=${encodeURIComponent(folder)}` : "/folders"),
   playlists: "/playlists",
   playlist: (id: string) => `/playlists/${id}`,
+  history: "/history",
   queue: "/queue",
   playing: "/playing",
   lyrics: (id: string) => `/songs/${id}/lyrics`,

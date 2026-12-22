@@ -1,0 +1,22 @@
+meta {
+  name: 09-00 No Session
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/history
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.body.code: eq UNAUTHORIZED
+}
+
+docs {
+  **Endpoint:** `GET /api/v1/history`
+
+  **This test verifies:** a play history, even encrypted, is only sent to its owner.
+}

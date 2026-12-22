@@ -66,4 +66,12 @@ pub const SCHEMA_TABLES: &[TableDoc] = &[
         summary: "Links that open one track, album, or playlist without an account",
         omitted_columns: &[],
     },
+    TableDoc {
+        name: "history_chapters",
+        summary: "Play histories, encrypted on the listener's devices",
+        omitted_columns: &[OmittedColumn {
+            name: "sealed",
+            reason: "plays only the listener's devices can open",
+        }],
+    },
 ];
