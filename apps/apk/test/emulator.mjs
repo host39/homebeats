@@ -161,12 +161,15 @@ const press = (label) =>
     return button !== undefined;
   })()`;
 
-/** What Android shows on the lock screen: the state's name and the position in milliseconds. */
+/** What Android shows on the lock screen. */
 function session() {
   const dump = shell("dumpsys media_session");
-  const own = dump.slice(dump.indexOf(`package=${APP}`));
-  const [, state, position] = own.match(/state=(\w+)[^,]*, position=(\d+)/) ?? [];
-  return { playing: /PLAYING|^3$/.test(state ?? ""), position: Number(position), own };
+  const start = dump.indexOf(`package=${APP}`);
+  const own = start < 0 ? "" : dump.slice(start);
+  return {
+    playing: own.match(/\{state=(\w+)/)?.[1] === "PLAYING",
+    title: own.match(/description=([^,]*)/)?.[1],
+  };
 }
 
 /** The player's own clock, which only moves while music plays. */
@@ -211,10 +214,9 @@ shell("input keyevent KEYCODE_MEDIA_PAUSE");
 await until("the media key pauses it", () => !session().playing);
 shell("input keyevent KEYCODE_MEDIA_PLAY");
 await until("the media key plays it", () => session().playing);
-const title = () => session().own.match(/description=([^,]*)/)?.[1];
-const first = title();
+const { title } = session();
 shell("input keyevent KEYCODE_MEDIA_NEXT");
-await until("the media key skips it", () => title() !== first);
+await until("the media key skips it", () => session().title !== title);
 await playsOn(run, "the next song plays");
 
 server.closeAllConnections();
