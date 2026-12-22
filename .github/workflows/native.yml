@@ -61,7 +61,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       # The runner has no NASM for aws-lc.
-      AWS_LC_SYS_PREBUILT_NASM: ${{ runner.os == 'Windows' && '1' || '0' }}
+      AWS_LC_SYS_PREBUILT_NASM: ${{ matrix.system == 'Windows' && '1' || '0' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
