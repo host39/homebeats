@@ -1,6 +1,8 @@
 # ADR-014: Web App
 
-Status: Accepted
+## Status
+
+Accepted
 
 ## Context
 
@@ -18,6 +20,12 @@ People need a compact client for the whole library in any browser, on a phone as
 
 ## Consequences
 
+### Positive
+
 - The web app and the server have the same version in an image.
+- A person starts with one address and nothing else to install.
+
+### Negative
+
 - Renaming the "Favourites" playlist starts a new, empty set of favourites.
 - "Shuffle All" takes 500 random songs, as many as one request gives.

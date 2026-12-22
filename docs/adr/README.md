@@ -23,3 +23,4 @@ To add a new ADR:
 - [011 - MCP Server](./011-mcp-server.md)
 - [012 - Imports From Websites](./012-imports.md)
 - [013 - Sharing With Links](./013-sharing.md)
+- [014 - Web App](./014-web-app.md)
