@@ -19,6 +19,12 @@ import { readItem, writeItem } from "@web/storage";
  */
 export type Status = "off" | "locked" | "unlocked" | "unproven";
 type Crypto = typeof import("@rsauth/vault");
+/** Where a native app keeps the key between two starts. */
+export type KeyStore = {
+  read: () => Promise<Keys | null>;
+  write: (keys: Keys) => Promise<unknown>;
+  remove: () => Promise<unknown>;
+};
 export type Unlock = { passphrase: string } | { recovery: string } | { securityKey: true };
 
 /** Names the format of a chapter. Chapters sealed with another label never open. */
@@ -58,10 +64,10 @@ const securityKey = (options: PublicKeyCredentialRequestOptionsJSON) =>
 export type Vault = ReturnType<typeof createVault>;
 
 /**
- * The key stays in memory, so a reload asks to unlock again. Only the highest version of the vault
- * is stored, which exposes a server that answers with an older one.
+ * Without a `store` the key stays in memory, so a reload asks to unlock again. The page itself only
+ * stores the highest version of the vault, which exposes a server that answers with an older one.
  */
-export function createVault(account: { id: string; username: string }) {
+export function createVault(account: { id: string; username: string }, store?: KeyStore) {
   const storageKey = `homebeats.vault.${account.id}`;
   let crypto: Crypto | undefined;
   let status: Status = "off";
@@ -72,6 +78,8 @@ export function createVault(account: { id: string; username: string }) {
   let retired: RetiredKey[] = [];
   /** Every key that opens a chapter of this account, by its id. */
   const known = new Map<string, Keys>();
+  /** What the `store` has. `undefined` until it was asked. */
+  let stored: Keys | null | undefined;
   /** The export key that the password slot was last wrapped with. */
   let wrappedWith: Uint8Array | undefined;
 
@@ -162,7 +170,22 @@ export function createVault(account: { id: string; username: string }) {
     }
   }
 
+  /** Takes the key that the last start of the app left. */
+  async function recall() {
+    if (!store || stored !== undefined) return;
+    stored = await store.read();
+    keys ??= stored;
+  }
+
+  /** Keeps the key for the next start. */
+  async function keep() {
+    if (!store || status !== "unlocked" || !keys || keys === stored) return;
+    await store.write(keys);
+    stored = keys;
+  }
+
   async function read() {
+    await recall();
     const next = await fetchHeader();
     if (!next && !keys && !pending && !seen()) {
       header = null;
@@ -170,6 +193,8 @@ export function createVault(account: { id: string; username: string }) {
       return;
     }
     const from = await loaded();
+    // It still opens what other devices sent before encryption ended.
+    if (keys) known.set(from.keyId(keys), keys);
     if (pending && next && from.keyId(pending) === next.kid) keys = pending;
     await followRetired(from, next);
     status = judge(from, next);
@@ -209,6 +234,7 @@ export function createVault(account: { id: string; username: string }) {
       await read();
       // The other ways to unlock still work without it, and the next look tries again.
       await renewPassword().catch(() => undefined);
+      await keep();
     },
     get status() {
       return status;
@@ -277,8 +303,10 @@ export function createVault(account: { id: string; username: string }) {
       writeItem(storageKey, null);
     },
 
-    /** The person confirmed that encryption was turned off elsewhere. */
-    forget() {
+    /** Encryption is off, and no chapter needs the key any more. */
+    async forget() {
+      await store?.remove();
+      stored = null;
       keys = null;
       pending = null;
       header = null;

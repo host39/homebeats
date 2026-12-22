@@ -7,10 +7,11 @@ use homebeats_core::{DomainError, DomainResult};
 use homebeats_offline::{OfflineError, OfflineLibrary, OfflineSettings, ServerClient};
 use serde_json::Value;
 use tokio::sync::Notify;
+use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
 use crate::settings::Settings;
-use crate::{ChooseFolder, DeviceOptions, StartError, address};
+use crate::{ChooseFolder, DeviceOptions, KeyStore, StartError, address};
 
 /// Changes made on this device sync at once. This is for those from elsewhere.
 const SYNC_INTERVAL: Duration = Duration::from_secs(15 * 60);
@@ -22,6 +23,7 @@ pub struct Device {
     pub http: reqwest::Client,
     state: PathBuf,
     choose_folder: Option<ChooseFolder>,
+    keys: Arc<dyn KeyStore>,
     now: Mutex<Now>,
     page: Once,
     /// Something changed on the server.
@@ -51,6 +53,7 @@ impl Device {
             http,
             state: options.state,
             choose_folder: options.choose_folder,
+            keys: options.keys,
             now: Mutex::new(Now {
                 settings,
                 token: None,
@@ -156,6 +159,9 @@ impl Device {
         let before = now.settings.account();
         now.settings.me = Some(me);
         self.save(&now)?;
+        if before != now.settings.account() {
+            self.forget_key(before.clone());
+        }
         if before != now.settings.account() || now.library.is_none() {
             self.open_library(&mut now)?;
         }
@@ -166,6 +172,7 @@ impl Device {
     /// Forgets the person. The copies stay in their folder.
     pub fn signed_out(&self) -> DomainResult<()> {
         let mut now = self.now();
+        self.forget_key(now.settings.account());
         now.token = None;
         now.library = None;
         now.settings.me = None;
@@ -185,6 +192,7 @@ impl Device {
         if now.settings.server.as_ref() == Some(&server) {
             return Ok(());
         }
+        self.forget_key(now.settings.account());
         now.settings.server = Some(server);
         now.settings.me = None;
         now.token = None;
@@ -195,8 +203,35 @@ impl Device {
 
     /// Lets the person choose again.
     pub fn forget_server(&self) -> DomainResult<()> {
-        self.now().settings.server = None;
-        self.signed_out()
+        self.signed_out()?;
+        let mut now = self.now();
+        now.settings.server = None;
+        self.save(&now)
+    }
+
+    pub fn account(&self) -> Option<String> {
+        self.now().settings.account()
+    }
+
+    pub async fn key(&self) -> DomainResult<Option<String>> {
+        let Some(account) = self.account() else {
+            return Ok(None);
+        };
+        let keys = self.keys.clone();
+        let read = spawn_blocking(move || keys.read(&account)).await;
+        read.map_err(|error| DomainError::internal("device.key.read.failed", error))
+    }
+
+    pub fn keep_key(&self, key: &str) {
+        if let Some(account) = self.account() {
+            self.keys.write(&account, key);
+        }
+    }
+
+    pub fn forget_key(&self, account: Option<String>) {
+        if let Some(account) = account {
+            self.keys.delete(&account);
+        }
     }
 
     async fn answers(&self, server: &str) -> bool {

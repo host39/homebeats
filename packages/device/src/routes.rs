@@ -8,8 +8,8 @@ use axum::response::Response;
 use axum::routing::{any, get, post, put};
 use axum::{Json, Router};
 use homebeats_contracts::{
-    ChooseServerRequest, DetailsResponse, DeviceResponse, Downloads, MediaTicketResponse,
-    SaveFileQuery, SavedFileResponse,
+    ChooseServerRequest, DetailsResponse, DeviceKeyResponse, DeviceResponse, Downloads,
+    KeepDeviceKeyRequest, MediaTicketResponse, SaveFileQuery, SavedFileResponse,
 };
 use homebeats_core::DomainError;
 use homebeats_middleware::{
@@ -38,6 +38,7 @@ pub fn router(
         .route("/device/server", put(choose_server).delete(forget_server))
         .route("/device/downloads", put(choose_downloads))
         .route("/device/folder", post(choose_folder))
+        .route("/device/key", get(key).put(keep_key).delete(forget_key))
         .route("/device/sync", post(sync))
         .route("/api/v1/media-tickets", post(ticket))
         .route("/api/v1/tracks/{id}/stream", get(stream))
@@ -90,6 +91,25 @@ async fn choose_folder(State(device): App) -> About {
 async fn sync(State(device): App) -> About {
     device.changed();
     describe(&device)
+}
+
+async fn key(State(device): App) -> Result<Json<DetailsResponse<DeviceKeyResponse>>, HttpError> {
+    let key = device.key().await?;
+    let data = DeviceKeyResponse { key };
+    Ok(Json(DetailsResponse { data }))
+}
+
+async fn keep_key(
+    State(device): App,
+    JsonBody(request): JsonBody<KeepDeviceKeyRequest>,
+) -> StatusCode {
+    device.keep_key(&request.key);
+    StatusCode::NO_CONTENT
+}
+
+async fn forget_key(State(device): App) -> StatusCode {
+    device.forget_key(device.account());
+    StatusCode::NO_CONTENT
 }
 
 type Saving = State<(Arc<Device>, PathBuf)>;

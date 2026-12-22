@@ -1,5 +1,5 @@
 // Plays a song in the app on a running emulator, from a small server on this machine, and checks
-// that it goes on in the background, follows the media keys, and plays without the server.
+// that it goes on in the background, follows the media keys, plays without the server, and keeps a key.
 //
 //   node apps/apk/test/emulator.mjs <debug APK>
 
@@ -204,6 +204,11 @@ await until(
   },
   async () => JSON.stringify([await device("/device"), await run("document.body.innerText")])
 );
+await run(`fetch(window.homebeatsDevice + "/device/key", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ key: "a key" }),
+  }).then((answer) => answer.status)`);
 console.log(shell(`ls -R /storage/emulated/0/Android/media/${APP}`));
 
 await until("a song starts", () => run(press("Shuffle All")));
@@ -239,6 +244,10 @@ shell("input keyevent KEYCODE_WAKEUP");
 shell(`am force-stop ${APP}`);
 shell(`am start -W -n ${APP}/.MainActivity`);
 run = await openPage();
+await until(
+  "the key is still there",
+  async () => (await device("/device/key")).data.key === "a key"
+);
 await until("the song is still there without the server", () => run(press("Play")));
 await playsOn(run, "it plays without the server");
 process.exit(0);

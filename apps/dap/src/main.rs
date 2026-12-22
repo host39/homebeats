@@ -42,6 +42,7 @@ fn open(app: &mut App) -> Result<(), Box<dyn Error>> {
         state: paths.app_data_dir()?.join("device"),
         folder: music.join("Homebeats"),
         downloads,
+        keys: Arc::new(homebeats_native::SystemKeys::start()),
         origins: homebeats_native::origins(app),
         choose_folder: Some(folder_dialog(app.clone())),
     };

@@ -7,6 +7,7 @@ import { createHistory } from "@web/history/history";
 import { memoryPlays } from "@web/history/local";
 import { mostPlayed, onThisDay } from "@web/history/plays";
 import { fakeServer } from "@web/history/server.testing";
+import type { KeyStore } from "@web/history/vault";
 import type { Play } from "@web/player/listening";
 
 let accounts = 0;
@@ -28,8 +29,22 @@ function newAccount() {
 }
 beforeEach(newAccount);
 
-function device(local = memoryPlays()) {
-  return createHistory(account, local, () => undefined);
+function device(local = memoryPlays(), keys?: KeyStore) {
+  return createHistory(account, local, () => undefined, keys);
+}
+
+/** The secret store of one device. */
+function secretStore() {
+  let kept: string | null = null;
+  return {
+    read: async () => kept,
+    write: async (key: string) => {
+      kept = key;
+    },
+    remove: async () => {
+      kept = null;
+    },
+  };
 }
 
 function play(id: string, changes: Partial<Play> = {}): Play {
@@ -156,6 +171,32 @@ test("a new key encrypts everything again, and the old recovery key ends", async
   expect(ids(second)).toEqual(["later", "play-0", "play-1"]);
 });
 
+test("a native app keeps the key between two starts, until it ends", async () => {
+  const first = await encrypted();
+  const store = secretStore();
+  const app = async () => {
+    const history = device(memoryPlays(), store);
+    await history.sync();
+    return history;
+  };
+  const before = await app();
+  expect(before.state.status).toBe("locked");
+  await before.secure(() => before.vault.unlock({ recovery }));
+  expect(ids(await app())).toEqual(["play-0", "play-1"]);
+
+  recovery = newRecoveryKey();
+  await first.secure(() => first.vault.rotate(recovery, false));
+  const replaced = await app();
+  expect(replaced.state.status).toBe("locked");
+  await replaced.secure(() => replaced.vault.unlock({ recovery }));
+  expect((await app()).state.status).toBe("unlocked");
+
+  await first.turnOff();
+  expect((await app()).state.status).toBe("off");
+  expect(await store.read()).toBeNull();
+  expect((await app()).state.status).toBe("off");
+});
+
 test("the password unlocks, also after it changed", async () => {
   const password = (letter: string) => `${letter.repeat(85)}A`;
   keepExportKey(password("B"));
@@ -196,7 +237,7 @@ test("a server that denies the vault gets nothing", async () => {
   await second.add(play("private"));
   await second.sync();
   expect(second.state.status).toBe("unproven");
-  await second.secure(async () => second.vault.forget());
+  await second.secure(second.vault.forget);
   expect(second.state).toMatchObject({ status: "off", waiting: 1 });
 });
 

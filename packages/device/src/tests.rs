@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 
-use crate::testing::track;
+use crate::testing::{MemoryKeys, track};
 use crate::{DeviceOptions, start};
 
 const ORIGIN: &str = "tauri://localhost";
@@ -124,10 +124,15 @@ struct Page {
 
 impl Page {
     async fn open(home: &Path) -> Self {
+        Self::open_with(home, Arc::default()).await
+    }
+
+    async fn open_with(home: &Path, keys: Arc<MemoryKeys>) -> Self {
         let options = DeviceOptions {
             state: home.join("state"),
             folder: home.join("Music"),
             downloads: home.join("Downloads"),
+            keys,
             origins: vec![ORIGIN.to_owned()],
             choose_folder: None,
         };
@@ -298,6 +303,42 @@ async fn settings_last() {
     let nobody = Some(json!({"address": "127.0.0.1:1"}));
     let answer = page.call(Method::PUT, "/device/server", nobody).await;
     assert_eq!(answer.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn the_key_stays_until_the_person_leaves() {
+    let (home, server) = (home(), serve().await);
+    let keys = Arc::<MemoryKeys>::default();
+    let page = Page::open_with(home.path(), keys.clone()).await;
+    let keep = async |page: &Page| {
+        let body = Some(json!({"key": "a key"}));
+        let answer = page.call(Method::PUT, "/device/key", body).await;
+        assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+    };
+    let kept = async |page: &Page| page.get("/device/key").await["data"]["key"].clone();
+    keep(&page).await;
+    assert_eq!(kept(&page).await, Value::Null, "nobody is signed in");
+
+    page.connect(&server).await;
+    keep(&page).await;
+    let page = Page::open_with(home.path(), keys).await;
+    assert_eq!(kept(&page).await, "a key", "after another start");
+
+    let ways = [
+        (Method::DELETE, "/device/key"),
+        (Method::POST, "/api/auth/logout"),
+        (Method::DELETE, "/device/server"),
+    ];
+    for (method, path) in ways {
+        page.call(method, path, None).await;
+        page.connect(&server).await;
+        assert_eq!(kept(&page).await, Value::Null, "{path}");
+        keep(&page).await;
+    }
+    let other = serve().await;
+    page.connect(&other).await;
+    page.connect(&server).await;
+    assert_eq!(kept(&page).await, Value::Null, "another server");
 }
 
 #[tokio::test]

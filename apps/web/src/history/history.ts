@@ -7,7 +7,7 @@ import { deleteChapter, fetchChapter, fetchChapters, saveChapter } from "@web/ap
 import { distribute, pad, read } from "@web/history/chapters";
 import type { LocalPlay, LocalPlays } from "@web/history/local";
 import { merge } from "@web/history/plays";
-import { createVault, explain, type Status, type Vault } from "@web/history/vault";
+import { createVault, explain, type KeyStore, type Status, type Vault } from "@web/history/vault";
 import { currentPlayId, type Play } from "@web/player/listening";
 
 type Chapter = {
@@ -53,9 +53,10 @@ export type History = ReturnType<typeof createHistory>;
 export function createHistory(
   account: { id: string; username: string },
   local: LocalPlays,
-  announce: () => void
+  announce: () => void,
+  keys?: KeyStore
 ) {
-  const vault = createVault(account);
+  const vault = createVault(account, keys);
   const chapters = new Map<string, Chapter>();
   let kept: LocalPlay[] = [];
   let state = NO_HISTORY;
@@ -166,7 +167,10 @@ export function createHistory(
   async function syncNow() {
     await follow();
     // Another device sent something while encryption was turned off. The key still opens it.
-    if (vault.status === "off" && vault.hasKeys) await bringHome();
+    if (vault.status === "off" && vault.hasKeys) {
+      await bringHome();
+      await vault.forget();
+    }
     await onLatest(push);
   }
 

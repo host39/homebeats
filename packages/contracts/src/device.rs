@@ -67,6 +67,23 @@ pub struct Selection {
     pub tracks: Vec<String>,
 }
 
+/// `GET /device/key`: the unlocked key of the signed-in person's encrypted history.
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceKeyResponse {
+    /// `null` when the system keeps none.
+    pub key: Option<String>,
+}
+
+/// `PUT /device/key`
+#[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct KeepDeviceKeyRequest {
+    pub key: String,
+}
+
 /// `POST /device/files`
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

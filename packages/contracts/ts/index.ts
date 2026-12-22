@@ -7,6 +7,7 @@ import type { ArtistResponse } from "@contracts/generated/ArtistResponse";
 import type { ChangesResponse } from "@contracts/generated/ChangesResponse";
 import type { ChapterResponse } from "@contracts/generated/ChapterResponse";
 import type { ChapterVersionResponse } from "@contracts/generated/ChapterVersionResponse";
+import type { DeviceKeyResponse } from "@contracts/generated/DeviceKeyResponse";
 import type { DeviceResponse } from "@contracts/generated/DeviceResponse";
 import type { Downloads } from "@contracts/generated/Downloads";
 import type { EditedTracksResponse } from "@contracts/generated/EditedTracksResponse";
@@ -49,6 +50,7 @@ export type { ChangesResponse } from "@contracts/generated/ChangesResponse";
 export type { CreatePlaylistRequest } from "@contracts/generated/CreatePlaylistRequest";
 export type { CreateShareRequest } from "@contracts/generated/CreateShareRequest";
 export type { DetailsResponse } from "@contracts/generated/DetailsResponse";
+export type { DeviceKeyResponse } from "@contracts/generated/DeviceKeyResponse";
 export type { DeviceResponse } from "@contracts/generated/DeviceResponse";
 export type { Downloads } from "@contracts/generated/Downloads";
 export type { EditedTracksResponse } from "@contracts/generated/EditedTracksResponse";
@@ -63,6 +65,7 @@ export type { ImportItemResponse } from "@contracts/generated/ImportItemResponse
 export type { ImportItemStatus } from "@contracts/generated/ImportItemStatus";
 export type { ImportResponse } from "@contracts/generated/ImportResponse";
 export type { ImportStatus } from "@contracts/generated/ImportStatus";
+export type { KeepDeviceKeyRequest } from "@contracts/generated/KeepDeviceKeyRequest";
 export type { LibraryResponse } from "@contracts/generated/LibraryResponse";
 export type { ListResponse } from "@contracts/generated/ListResponse";
 export type { LyricLineResponse } from "@contracts/generated/LyricLineResponse";
@@ -383,6 +386,10 @@ export const deviceResponseSchema = z.object({
   folderChangeable: z.boolean(),
   sync: syncResponseSchema,
 }) satisfies z.ZodType<DeviceResponse>;
+
+export const deviceKeyResponseSchema = z.object({
+  key: z.string().nullable(),
+}) satisfies z.ZodType<DeviceKeyResponse>;
 
 export const savedFileResponseSchema = z.object({
   path: z.string(),
