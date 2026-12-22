@@ -16,6 +16,12 @@ import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
   private var page: WebView? = null
+  private val onCommand = { command: String, position: Long ->
+    val detail = JSONObject().put("command", command).put("position", position)
+    val event = "new CustomEvent('homebeats:playback', { detail: $detail })"
+    page?.evaluateJavascript("dispatchEvent($event)", null)
+    Unit
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     chooseFolders()
@@ -51,13 +57,7 @@ class MainActivity : TauriActivity() {
     super.onWebViewCreate(webView)
     page = webView
     webView.addJavascriptInterface(Player(), "homebeatsPlayback")
-    PlaybackService.onCommand = { command, position ->
-      val detail = JSONObject().put("command", command).put("position", position)
-      webView.evaluateJavascript(
-        "dispatchEvent(new CustomEvent('homebeats:playback', { detail: $detail }))",
-        null
-      )
-    }
+    PlaybackService.onCommand = onCommand
   }
 
   override fun onPause() {
@@ -67,8 +67,11 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
-    PlaybackService.onCommand = null
-    stopService(Intent(this, PlaybackService::class.java))
+    // A new activity may have taken over already.
+    if (PlaybackService.onCommand === onCommand) {
+      PlaybackService.onCommand = null
+      stopService(Intent(this, PlaybackService::class.java))
+    }
     super.onDestroy()
   }
 
