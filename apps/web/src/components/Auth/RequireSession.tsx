@@ -2,7 +2,7 @@ import { signOut } from "@web/auth/account";
 import { useSession } from "@web/auth/session";
 import Button from "@web/components/Button/Button";
 import { CenteredPage } from "@web/components/Layout/CenteredPage";
-import { DefaultLoading } from "@web/components/Suspense/DefaultLoading";
+import { AppLoading } from "@web/components/Suspense/AppLoading";
 import path from "@web/routes/path";
 import type { FC } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
@@ -11,7 +11,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 export const RequireSession: FC = () => {
   const session = useSession();
   const { pathname, search } = useLocation();
-  if (session.status === "loading") return <DefaultLoading />;
+  if (session.status === "loading") return <AppLoading />;
   if (session.status === "signed-out") {
     return <Navigate to={path.signIn} state={{ from: pathname + search }} replace />;
   }

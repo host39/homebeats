@@ -9,7 +9,7 @@ export function usePages<T>(
   queryKey: unknown[],
   fetchPage: (page: Page) => Promise<{ items: T[]; total: number }>
 ) {
-  const { data, error, isPending, hasNextPage, fetchNextPage } = useInfiniteQuery({
+  const { data, error, isPending, hasNextPage, fetchNextPage, refetch } = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam }) => fetchPage({ limit: PAGE, offset: pageParam }),
     initialPageParam: 0,
@@ -39,6 +39,7 @@ export function usePages<T>(
     total: data?.pages[0]?.total ?? 0,
     error,
     isPending,
+    refetch,
     more,
   };
 }
