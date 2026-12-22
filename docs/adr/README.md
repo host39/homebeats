@@ -21,3 +21,4 @@ To add a new ADR:
 - [009 - Subsonic Players](./009-subsonic-players.md)
 - [010 - Offline Downloads](./010-offline-downloads.md)
 - [011 - MCP Server](./011-mcp-server.md)
+- [012 - Imports From Websites](./012-imports.md)

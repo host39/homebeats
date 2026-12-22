@@ -143,7 +143,10 @@ impl MusicStore for MemoryStore {
     }
 
     async fn stage(&self) -> DomainResult<Box<dyn StagedUpload>> {
-        Err(DomainError::validation("Tests stage a file themselves."))
+        Ok(Box::new(MemoryUpload {
+            file: audio("Staged"),
+            files: Arc::clone(&self.0),
+        }))
     }
 }
 
@@ -356,6 +359,14 @@ impl Fixture {
         )
     }
 
+    pub fn upload_service(&self) -> UploadService {
+        UploadService::new(
+            self.library.clone(),
+            self.store.clone(),
+            self.changes.clone(),
+        )
+    }
+
     pub async fn upload(&self, actor: Actor, title: &str) -> Track {
         let outcome = self.upload_file(actor, title, "file.mp3").await;
         outcome.expect("uploaded").track
@@ -376,11 +387,7 @@ impl Fixture {
         file: AudioFile,
         file_name: &str,
     ) -> DomainResult<UploadOutcome> {
-        let uploads = UploadService::new(
-            self.library.clone(),
-            self.store.clone(),
-            self.changes.clone(),
-        );
+        let uploads = self.upload_service();
         let upload = MemoryUpload {
             file,
             files: Arc::clone(&self.store.0),

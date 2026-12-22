@@ -16,6 +16,7 @@ Start with the [DotMCP development working agreement](https://github.com/atb00ke
 | Subsonic players | [ADR-009](docs/adr/009-subsonic-players.md) and [supported calls](docs/subsonic.md): the `/rest` adapter in `apps/api/src/routes/subsonic` |
 | Offline downloads | [ADR-010](docs/adr/010-offline-downloads.md): `GET /changes`, and `packages/offline` for the native apps |
 | Assistants | [ADR-011](docs/adr/011-mcp-server.md) and [tools](docs/mcp.md): the `/mcp` adapter in `apps/api/src/routes/mcp` |
+| Imports | [ADR-012](docs/adr/012-imports.md): jobs in `packages/core`, yt-dlp in `packages/importer` |
 | Database and runtime | [SQLx migrations](.claude/rules/migrations.md), [container deployment](docs/deployment-container.md) and [environment variables](docs/env.md) |
 | Logs and errors | [Structured logging](.claude/rules/structured-logging.md) and [error messages](.claude/skills/dotted-error-messages/SKILL.md) |
 | Web and assets | [Page titles](.claude/rules/document-titles.md), [shared styles](.claude/rules/shared-css-styles.md), [illustrations](.claude/skills/undraw-illustrations/SKILL.md) and [brand assets](.claude/skills/brand-kit/SKILL.md) |

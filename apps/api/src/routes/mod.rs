@@ -3,6 +3,7 @@
 #[cfg(feature = "docs")]
 pub mod docs;
 pub mod health;
+pub mod imports;
 pub mod library;
 pub mod mcp;
 pub mod players;
@@ -31,6 +32,7 @@ use crate::helpers::auth::{Identity, guard, media_guard};
         (name = "library", description = "The shared music library"),
         (name = "playlists", description = "Playlists of the signed-in person"),
         (name = "lookups", description = "Suggestions from public music databases"),
+        (name = "imports", description = "Imports from websites"),
         (name = "players", description = "Passwords for players that speak the Subsonic protocol"),
         (name = "media", description = "Audio files, covers, and the tickets that open them")
     ),
@@ -42,6 +44,7 @@ pub struct ApiDoc;
 pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppState> {
     let signed_in = library::router()
         .merge(library::ticket_router())
+        .merge(imports::router())
         .merge(players::router())
         .merge(playlists::router())
         .route_layer(from_fn_with_state(identity.clone(), guard));

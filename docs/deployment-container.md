@@ -28,6 +28,25 @@ Run the probe once the server logs `api.server.listening`. Terminate TLS at the 
 
 The server closes a connection that has not sent its request headers within 10 seconds, holds at most 1,024 connections at once (more wait to be accepted), and answers `408` with `REQUEST_TIMEOUT` when a request, including reading its body, takes longer than 30 seconds (`Limits` in `apps/api/src/helpers/serve.rs`, `REQUEST_TIMEOUT` in `packages/middleware/src/deadline.rs`). Uploads have no such limit: they end when the client sends nothing for 30 seconds or exceeds `MAX_UPLOAD_MB`. Let the proxy accept bodies of that size and pass them on without buffering, keep its own timeouts no shorter, and list its address in `AUTH_TRUSTED_PROXIES`.
 
+## Imports From Websites
+
+[Imports](./adr/012-imports.md) need yt-dlp, FFmpeg, and for some sites a JavaScript runtime, none of which are in the image. To turn imports on, put the server into an image that has them, for example:
+
+```dockerfile
+FROM python:3.14-slim
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/* \
+  && pip install --no-cache-dir "yt-dlp[default]" deno
+COPY --from=homebeats-api /server /server
+ENV HOST=0.0.0.0 PORT=3000 IMPORT_PROGRAM=/usr/local/bin/yt-dlp
+EXPOSE 3000
+USER 10001:10001
+ENTRYPOINT ["/server"]
+```
+
+Build it again regularly, because sites change and old versions stop working. Files being imported lie in `.homebeats/imports` in the music folder until they are added.
+
 ## Migrations
 
 By default (`AUTO_MIGRATE=true`), startup applies pending [migrations](./adr/002-database-migrations-and-seed.md) under a PostgreSQL advisory lock before binding the HTTP port. The database account needs schema migration privileges. Back up persistent data before upgrading. Startup never seeds data or changes roles.

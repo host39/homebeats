@@ -15,6 +15,8 @@ pub struct LibraryResponse {
     /// Bytes on disk.
     pub size: u64,
     pub scan: ScanResponse,
+    /// Whether the server can import from websites.
+    pub imports_available: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]

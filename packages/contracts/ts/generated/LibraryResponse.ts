@@ -8,4 +8,8 @@ export type LibraryResponse = { artistCount: number, albumCount: number, trackCo
 /**
  * Bytes on disk.
  */
-size: number, scan: ScanResponse, };
+size: number, scan: ScanResponse, 
+/**
+ * Whether the server can import from websites.
+ */
+importsAvailable: boolean, };

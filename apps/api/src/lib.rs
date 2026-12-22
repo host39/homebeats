@@ -12,8 +12,9 @@ use std::sync::Arc;
 use axum::Router;
 use axum::middleware::from_fn;
 use homebeats_core::{
-    EditService, LibraryRepository, LibraryService, LookupService, LyricsService, MusicCatalog,
-    MusicStore, PlayerService, PlaylistService, ScanService, UploadService,
+    EditService, ImportService, LibraryRepository, LibraryService, LookupService, LyricsService,
+    MusicCatalog, MusicStore, PlayerService, PlaylistService, ScanService, SourceImporter,
+    UploadService,
 };
 use homebeats_database::DbPool;
 use homebeats_database::repositories::{
@@ -39,6 +40,8 @@ pub struct AppDependencies {
     pub music: MusicFolder,
     /// `None` turns lookups off.
     pub catalog: Option<Arc<dyn MusicCatalog>>,
+    /// `None` turns imports off.
+    pub importer: Option<Arc<dyn SourceImporter>>,
 }
 
 /// The app and the state its background tasks share.
@@ -54,6 +57,7 @@ pub fn create_app(dependencies: AppDependencies) -> App {
         identity,
         music,
         catalog,
+        importer,
     } = dependencies;
 
     let cors_options = CorsOptions {
@@ -63,6 +67,11 @@ pub fn create_app(dependencies: AppDependencies) -> App {
     let library: Arc<dyn LibraryRepository> = Arc::new(SqlxLibraryRepository::new(db.clone()));
     let store: Arc<dyn MusicStore> = Arc::new(music.clone());
     let changes = Arc::new(Mutex::new(()));
+    let uploads = Arc::new(UploadService::new(
+        Arc::clone(&library),
+        Arc::clone(&store),
+        Arc::clone(&changes),
+    ));
     let state = AppState {
         edits: Arc::new(EditService::new(
             Arc::clone(&library),
@@ -88,12 +97,9 @@ pub fn create_app(dependencies: AppDependencies) -> App {
             Arc::new(SqlxPlaylistRepository::new(db.clone())),
             Arc::clone(&library),
         )),
-        scans: Arc::new(ScanService::new(
-            Arc::clone(&library),
-            Arc::clone(&store),
-            Arc::clone(&changes),
-        )),
-        uploads: Arc::new(UploadService::new(library, store, changes)),
+        scans: Arc::new(ScanService::new(library, store, changes)),
+        imports: Arc::new(ImportService::new(importer, Arc::clone(&uploads))),
+        uploads,
         upload_slots: Arc::new(Semaphore::new(MAX_UPLOADS)),
         music,
         tickets: MediaTickets::new(&config.secret_key),

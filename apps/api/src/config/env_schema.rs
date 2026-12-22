@@ -4,8 +4,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use homebeats_core::{DomainResult, Environment, LogLevel, MusicCatalog};
+use homebeats_core::{DomainResult, Environment, LogLevel, MusicCatalog, SourceImporter};
 use homebeats_database::{DbConfig, Env, EnvError, EnvParser};
+use homebeats_importer::YtDlp;
 use homebeats_lookup::PublicCatalog;
 use homebeats_middleware::origin;
 use homebeats_security::SecretKey;
@@ -34,6 +35,8 @@ pub struct AppConfig {
     pub scan_interval: Option<Duration>,
     pub max_upload_bytes: u64,
     pub lookups: Option<LookupConfig>,
+    /// The yt-dlp program; `None` turns imports off.
+    pub import_program: Option<PathBuf>,
 }
 
 /// Lookups in public music databases.
@@ -51,6 +54,17 @@ impl AppConfig {
         };
         let catalog = PublicCatalog::new(lookups.contact.as_deref())?;
         Ok(Some(Arc::new(catalog)))
+    }
+
+    /// The program that imports from websites, when the operator installed one.
+    pub fn importer(&self) -> DomainResult<Option<Arc<dyn SourceImporter>>> {
+        let Some(program) = &self.import_program else {
+            return Ok(None);
+        };
+        // Beside the uploads being received, on the disk that holds the music.
+        let work = self.music_dir.join(".homebeats/imports");
+        let importer = YtDlp::new(program.clone(), work, self.max_upload_bytes)?;
+        Ok(Some(Arc::new(importer)))
     }
 
     pub fn parse(env: &Env) -> Result<Self, EnvError> {
@@ -97,6 +111,7 @@ impl AppConfig {
         {
             parser.reject("MUSIC_LOOKUPS_CONTACT");
         }
+        let import_program = parser.optional("IMPORT_PROGRAM");
         let identity = IdentityConfig::parse(env);
         for field in identity.as_ref().err().into_iter().flatten() {
             parser.reject(field);
@@ -121,6 +136,7 @@ impl AppConfig {
             scan_interval: (scan_minutes > 0).then(|| Duration::from_secs(scan_minutes * 60)),
             max_upload_bytes: max_upload_mb.saturating_mul(MEGABYTE),
             lookups: lookups.then_some(LookupConfig { contact }),
+            import_program: import_program.map(PathBuf::from),
         })
     }
 }
