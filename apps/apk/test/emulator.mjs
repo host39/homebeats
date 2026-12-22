@@ -169,6 +169,9 @@ function session() {
   };
 }
 
+/** As from a headset. */
+const mediaKey = (key) => shell(`cmd media_session dispatch ${key}`);
+
 /** The player's own clock, which only moves while music plays. */
 const position = (run) =>
   run(`JSON.parse(localStorage.getItem("homebeats.player") ?? "{}").position ?? 0`);
@@ -213,13 +216,21 @@ shell("input keyevent KEYCODE_SLEEP");
 await sleep(3000);
 await playsOn(run, "it plays with the screen off");
 
-shell("input keyevent KEYCODE_MEDIA_PAUSE");
-await until("the media key pauses it", () => !session().playing);
-shell("input keyevent KEYCODE_MEDIA_PLAY");
-await until("the media key plays it", () => session().playing);
+await run(`window.commands = [];
+  addEventListener("homebeats:playback", (event) => window.commands.push(event.detail)); true`);
+const explainKey = async () =>
+  JSON.stringify([
+    await run("window.commands"),
+    session(),
+    shell("logcat -d -s MediaSessionService"),
+  ]);
+mediaKey("pause");
+await until("the media key pauses it", () => !session().playing, explainKey);
+mediaKey("play");
+await until("the media key plays it", () => session().playing, explainKey);
 const { title } = session();
-shell("input keyevent KEYCODE_MEDIA_NEXT");
-await until("the media key skips it", () => session().title !== title);
+mediaKey("next");
+await until("the media key skips it", () => session().title !== title, explainKey);
 await playsOn(run, "the next song plays");
 
 server.closeAllConnections();
