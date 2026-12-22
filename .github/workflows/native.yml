@@ -202,4 +202,5 @@ jobs:
         if: failure()
         run: |
           tail -n 20 "$RUNNER_TEMP/emulator.log" || true
-          timeout 20 adb logcat -d | grep -iE "homebeats|RustStdout|chromium|AndroidRuntime|MediaFocus" | tail -n 200 || true
+          timeout 20 adb logcat -d | grep -iE "homebeats|RustStdout|chromium|AndroidRuntime|MediaFocus" \
+            | grep -vE "s_gl|AppsFilter|ShortcutService" | tail -n 200 || true
