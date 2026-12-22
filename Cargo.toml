@@ -27,7 +27,7 @@ homebeats-security = { path = "packages/security" }
 # External crates
 async-trait = "0.1.89"
 axum = "0.8.9"
-base64 = "0.22.1"
+base64 = "0.23.1"
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 getrandom = "0.4.3"

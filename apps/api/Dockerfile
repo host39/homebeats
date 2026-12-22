@@ -15,10 +15,11 @@ COPY packages/ packages/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     bash packages/vault/scripts/build.sh
 
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS web
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
-RUN corepack enable
+# Node 25 and later ship no corepack: install the pnpm that `packageManager` names.
+RUN npm install -g --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')"
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
