@@ -23,6 +23,7 @@ import {
   unshuffle,
 } from "@web/player/queue";
 import { artworkUrl, forgetTicket, getTicket, streamUrl } from "@web/player/ticket";
+import { randomId } from "@web/randomId";
 import { readItem, writeItem } from "@web/storage";
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -385,7 +386,7 @@ export function switchQueue(id: string): void {
 }
 
 export function addQueue(): void {
-  const added = { id: crypto.randomUUID(), queue: EMPTY_QUEUE, position: 0 };
+  const added = { id: randomId(), queue: EMPTY_QUEUE, position: 0 };
   open([...parked(), added], added);
 }
 

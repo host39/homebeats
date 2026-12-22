@@ -9,12 +9,13 @@ mod parameters;
 mod playlists;
 
 use axum::Form;
-use axum::extract::{DefaultBodyLimit, FromRequest, Path, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, FromRequest, Query, Request, State};
 use axum::http::Method;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::Response;
 use axum::routing::any;
 use homebeats_core::{Actor, ScanService};
+use homebeats_middleware::PathParams;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::AppState;
@@ -43,7 +44,7 @@ pub fn router() -> OpenApiRouter<AppState> {
 
 async fn handle(
     State(state): State<AppState>,
-    Path(method): Path<String>,
+    PathParams(method): PathParams<String>,
     request: Request,
 ) -> Response {
     let method = method.strip_suffix(".view").unwrap_or(&method).to_owned();

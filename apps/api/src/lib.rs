@@ -24,7 +24,8 @@ use homebeats_database::repositories::{
 };
 use homebeats_media::MusicFolder;
 use homebeats_middleware::{
-    CorsOptions, cors, not_found, request_id, request_logger, security_headers,
+    CorsOptions, catch_panics, cors, method_not_allowed, not_found, request_id, request_logger,
+    security_headers,
 };
 use homebeats_security::{MediaTickets, PlayerPasswords, ShareTokens};
 use tokio::sync::{Mutex, Semaphore};
@@ -116,6 +117,7 @@ pub fn create_app(dependencies: AppDependencies) -> App {
     };
 
     let (router, openapi) = routes::router(&state.identity, &state.tickets).split_for_parts();
+    let router = router.method_not_allowed_fallback(method_not_allowed);
     let router = match web {
         Some(files) => {
             router.fallback(move |request: Request| routes::web::serve(files.clone(), request))
@@ -134,6 +136,7 @@ pub fn create_app(dependencies: AppDependencies) -> App {
     drop(openapi);
 
     let router = router
+        .layer(catch_panics())
         .layer(from_fn(request_logger))
         .layer(from_fn(request_id))
         .layer(from_fn(security_headers))

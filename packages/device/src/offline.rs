@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::State;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -15,7 +15,7 @@ use homebeats_contracts::{
 };
 use homebeats_core::{DEFAULT_PAGE_SIZE, DomainError, Lyrics};
 use homebeats_media::{read_artwork, thumbnail};
-use homebeats_middleware::HttpError;
+use homebeats_middleware::{HttpError, PathParams, QueryParams};
 use homebeats_offline::{OfflineLibrary, StoredPlaylist};
 
 use crate::catalog::Catalog;
@@ -101,23 +101,29 @@ async fn summary(State(library): Library) -> Json<DetailsResponse<LibraryRespons
 
 async fn tracks(
     State(library): Library,
-    Query(query): Query<ListTracksQuery>,
+    QueryParams(query): QueryParams<ListTracksQuery>,
 ) -> Json<ListResponse<TrackResponse>> {
     page(catalog(&library).tracks(&query), query.limit, query.offset)
 }
 
-async fn track(State(library): Library, Path(id): Path<String>) -> Details<TrackResponse> {
+async fn track(
+    State(library): Library,
+    PathParams(id): PathParams<String>,
+) -> Details<TrackResponse> {
     found(library.track(&id), "Track", &id)
 }
 
 async fn albums(
     State(library): Library,
-    Query(query): Query<ListAlbumsQuery>,
+    QueryParams(query): QueryParams<ListAlbumsQuery>,
 ) -> Json<ListResponse<AlbumResponse>> {
     page(catalog(&library).albums(&query), query.limit, query.offset)
 }
 
-async fn album(State(library): Library, Path(id): Path<String>) -> Details<AlbumResponse> {
+async fn album(
+    State(library): Library,
+    PathParams(id): PathParams<String>,
+) -> Details<AlbumResponse> {
     let mut albums = catalog(&library)
         .albums(&ListAlbumsQuery::default())
         .into_iter();
@@ -126,25 +132,28 @@ async fn album(State(library): Library, Path(id): Path<String>) -> Details<Album
 
 async fn artists(
     State(library): Library,
-    Query(query): Query<ListArtistsQuery>,
+    QueryParams(query): QueryParams<ListArtistsQuery>,
 ) -> Json<ListResponse<ArtistResponse>> {
     page(catalog(&library).artists(&query), query.limit, query.offset)
 }
 
-async fn artist(State(library): Library, Path(id): Path<String>) -> Details<ArtistResponse> {
+async fn artist(
+    State(library): Library,
+    PathParams(id): PathParams<String>,
+) -> Details<ArtistResponse> {
     found(catalog(&library).artist(&id), "Artist", &id)
 }
 
 async fn folders(
     State(library): Library,
-    Query(query): Query<ListFoldersQuery>,
+    QueryParams(query): QueryParams<ListFoldersQuery>,
 ) -> Json<ListResponse<FolderResponse>> {
     all(catalog(&library).folders(&query.parent))
 }
 
 async fn search(
     State(library): Library,
-    Query(query): Query<SearchQuery>,
+    QueryParams(query): QueryParams<SearchQuery>,
 ) -> Json<DetailsResponse<SearchResponse>> {
     let limit = query.limit.unwrap_or(DEFAULT_SEARCH_LIMIT) as usize;
     let data = catalog(&library).search(&query.query, limit);
@@ -189,21 +198,24 @@ async fn playlists(State(library): Library) -> Json<ListResponse<PlaylistRespons
         .collect())
 }
 
-async fn playlist(State(library): Library, Path(id): Path<String>) -> Details<PlaylistResponse> {
+async fn playlist(
+    State(library): Library,
+    PathParams(id): PathParams<String>,
+) -> Details<PlaylistResponse> {
     let data = playable(&library, find(&library, &id)?).0;
     Ok(Json(DetailsResponse { data }))
 }
 
 async fn entries(
     State(library): Library,
-    Path(id): Path<String>,
+    PathParams(id): PathParams<String>,
 ) -> Result<Json<ListResponse<PlaylistEntryResponse>>, HttpError> {
     Ok(all(playable(&library, find(&library, &id)?).1))
 }
 
 async fn lyrics(
     State(library): Library,
-    Path(id): Path<String>,
+    PathParams(id): PathParams<String>,
 ) -> Details<Option<LyricsResponse>> {
     let file = library.file(&id).map(|file| file.with_extension("lrc"));
     let text = match file {
@@ -228,16 +240,16 @@ async fn lyrics(
 
 async fn track_artwork(
     State(library): Library,
-    Path(id): Path<String>,
-    Query(query): Query<ArtworkQuery>,
+    PathParams(id): PathParams<String>,
+    QueryParams(query): QueryParams<ArtworkQuery>,
 ) -> Result<Response, HttpError> {
     artwork(&library, &[id], query).await
 }
 
 async fn album_artwork(
     State(library): Library,
-    Path(id): Path<String>,
-    Query(query): Query<ArtworkQuery>,
+    PathParams(id): PathParams<String>,
+    QueryParams(query): QueryParams<ArtworkQuery>,
 ) -> Result<Response, HttpError> {
     let tracks = catalog(&library).tracks(&ListTracksQuery {
         album_id: Some(id),
