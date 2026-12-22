@@ -1,6 +1,6 @@
 //! API configuration parsed from environment variables. See `docs/env.md`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -37,6 +37,8 @@ pub struct AppConfig {
     pub lookups: Option<LookupConfig>,
     /// The yt-dlp program; `None` turns imports off.
     pub import_program: Option<PathBuf>,
+    /// The built web app; `None` serves the API only.
+    pub web_dir: Option<PathBuf>,
 }
 
 /// Lookups in public music databases.
@@ -112,6 +114,10 @@ impl AppConfig {
             parser.reject("MUSIC_LOOKUPS_CONTACT");
         }
         let import_program = parser.optional("IMPORT_PROGRAM");
+        let web_dir = parser.optional("WEB_DIR").map(PathBuf::from);
+        if web_dir.as_deref().is_some_and(|dir| !is_bundle(dir)) {
+            parser.reject("WEB_DIR");
+        }
         let identity = IdentityConfig::parse(env);
         for field in identity.as_ref().err().into_iter().flatten() {
             parser.reject(field);
@@ -137,8 +143,13 @@ impl AppConfig {
             max_upload_bytes: max_upload_mb.saturating_mul(MEGABYTE),
             lookups: lookups.then_some(LookupConfig { contact }),
             import_program: import_program.map(PathBuf::from),
+            web_dir,
         })
     }
+}
+
+fn is_bundle(dir: &Path) -> bool {
+    dir.join("index.html").is_file()
 }
 
 fn comma_list(value: &str) -> Vec<String> {
@@ -256,6 +267,19 @@ mod tests {
         assert!(named.catalog().expect("built").is_some());
         let error = parse("MUSIC_LOOKUPS_CONTACT", "two\nlines").expect_err("refused");
         assert_eq!(error.fields, ["MUSIC_LOOKUPS_CONTACT"]);
+    }
+
+    #[test]
+    fn the_web_folder_must_hold_the_app() {
+        let folder = tempfile::tempdir().expect("temporary folder");
+        let path = folder.path().to_str().expect("UTF-8");
+        let parse = || AppConfig::parse(&env(&[("ENVIRONMENT", "local"), ("WEB_DIR", path)]));
+        assert_eq!(parse().expect_err("empty").fields, ["WEB_DIR"]);
+        std::fs::write(folder.path().join("index.html"), "").expect("written");
+        assert_eq!(
+            parse().expect("valid").web_dir.as_deref(),
+            Some(folder.path())
+        );
     }
 
     #[test]

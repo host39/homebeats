@@ -1,8 +1,243 @@
 @import "tailwindcss";
 
+/* The colours of the brand kit (docs/brand/colors/palette.css), as Tailwind names. */
+@theme inline {
+  --color-canvas: light-dark(#f7f5f0, #161d23);
+  --color-surface: light-dark(#ffffff, #1e272f);
+  --color-hover: light-dark(#f1f3f4, #26313a);
+  --color-line: light-dark(#dce3e8, #33404b);
+  --color-fg: light-dark(#23303a, #eef1f3);
+  --color-muted: light-dark(#56636e, #a7b3bc);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-on-accent: light-dark(#ffffff, #161d23);
+  --color-accent-text: var(--accent-text);
+  --color-selected: color-mix(in srgb, var(--accent) 14%, var(--color-surface));
+  --color-ok: light-dark(#477359, #8cc0a3);
+  --color-danger: light-dark(#b3261e, #f2b8b5);
+  /* Behind the player: a flat colour from the cover, set by `player/tint.ts`. */
+  --color-tint: light-dark(var(--tint-light, #e9dfda), var(--tint-dark, #2e2622));
+  --color-tint-line: color-mix(in srgb, var(--color-fg) 16%, transparent);
+  --color-band: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.16));
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --accent: light-dark(#e07a5f, #e8876c);
+  --accent-strong: light-dark(#a84f33, #e8876c);
+  --accent-text: light-dark(#a84f33, #f2a48c);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-accent="blue"] {
+  --accent: light-dark(#3f6a88, #7fb0d1);
+  --accent-strong: light-dark(#3f6a88, #7fb0d1);
+  --accent-text: light-dark(#345a75, #a3c8e0);
+}
+
+:root[data-accent="green"] {
+  --accent: light-dark(#477359, #8cc0a3);
+  --accent-strong: light-dark(#477359, #8cc0a3);
+  --accent-text: light-dark(#3d644d, #a5d0b8);
+}
+
+:root[data-accent="ink"] {
+  --accent: light-dark(#23303a, #c4ced5);
+  --accent-strong: light-dark(#23303a, #c4ced5);
+  --accent-text: light-dark(#23303a, #eef1f3);
+}
+
+:root[data-accent="plum"] {
+  --accent: light-dark(#7d5a78, #c39dbe);
+  --accent-strong: light-dark(#7d5a78, #c39dbe);
+  --accent-text: light-dark(#6d4d68, #d8b9d4);
+}
+
 body {
-  margin: 0;
-  color: #0f172a;
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  background-color: #f5f5f5;
+  @apply m-0 bg-surface font-sans text-sm text-fg antialiased;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-accent-strong;
+}
+
+button {
+  @apply cursor-pointer disabled:cursor-not-allowed;
+}
+
+/* In this layer, so that utilities on an element win. */
+@layer components {
+.icon-button {
+  @apply inline-flex size-10 shrink-0 items-center justify-center rounded-full text-xl text-fg transition hover:bg-fg/8 disabled:opacity-40;
+}
+
+.icon-button[aria-pressed="true"] {
+  @apply text-accent-text;
+}
+
+.chip {
+  @apply inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-medium whitespace-nowrap hover:bg-hover pointer-coarse:min-h-10;
+}
+
+.chip:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
+  @apply border-fg bg-fg text-surface;
+}
+
+.tab {
+  @apply inline-flex items-center justify-center gap-2 border-b-3 border-transparent text-[13px] font-semibold text-muted hover:text-fg;
+}
+
+.tab:is([aria-current="page"], [aria-selected="true"]) {
+  @apply border-fg text-fg;
+}
+
+.field {
+  @apply w-full rounded-md border border-line bg-surface px-2.5 py-2 text-base text-fg placeholder:text-muted sm:text-sm;
+}
+
+.field-label {
+  @apply text-xs font-semibold text-muted;
+}
+
+.page-heading {
+  @apply text-[22px] leading-tight font-bold;
+}
+
+.section-heading {
+  @apply text-base font-bold;
+}
+
+.text-link {
+  @apply text-accent-text hover:underline;
+}
+
+.list-row {
+  @apply flex min-h-11 items-center gap-3 rounded-md px-2 py-1 hover:bg-hover;
+}
+
+.list-row:has([aria-current="true"]),
+.list-row[aria-current="page"] {
+  @apply bg-selected text-accent-text;
+}
+
+.setting-row {
+  @apply flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line py-2;
+}
+
+.popover-panel {
+  @apply rounded-lg border border-line bg-surface text-fg shadow-xl;
+}
+
+.key-cap {
+  @apply rounded border border-line bg-canvas px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted;
+}
+
+/* `--at` is how full it is, set by `Slider`. */
+.slider {
+  --track: linear-gradient(
+    to right,
+    currentcolor var(--at),
+    color-mix(in srgb, currentcolor 18%, transparent) 0
+  );
+  @apply h-6 min-w-0 cursor-pointer appearance-none bg-transparent;
+}
+
+.slider.upright {
+  --track: linear-gradient(
+    to top,
+    currentcolor var(--at),
+    color-mix(in srgb, currentcolor 18%, transparent) 0
+  );
+  @apply h-auto w-6;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.slider::-webkit-slider-runnable-track {
+  @apply h-1 rounded-full;
+  background: var(--track);
+}
+
+.slider::-moz-range-track {
+  @apply h-1 rounded-full;
+  background: var(--track);
+}
+
+.slider.upright::-webkit-slider-runnable-track {
+  @apply h-full w-1;
+}
+
+.slider.upright::-moz-range-track {
+  @apply h-full w-1;
+}
+
+.slider::-webkit-slider-thumb {
+  @apply -mt-1.5 size-4 appearance-none rounded-full bg-current;
+}
+
+.slider::-moz-range-thumb {
+  @apply size-4 rounded-full border-0 bg-current;
+}
+
+.slider.upright::-webkit-slider-thumb {
+  @apply mt-0 -ml-1.5;
+}
+
+.switch {
+  @apply relative h-5.5 w-9.5 shrink-0 cursor-pointer appearance-none rounded-full bg-line transition checked:bg-accent-strong;
+}
+
+.switch::before {
+  @apply absolute top-0.5 left-0.5 size-4.5 rounded-full bg-white shadow transition content-[""];
+}
+
+.switch:checked::before {
+  @apply translate-x-4;
+}
+
+.progress {
+  @apply h-1 appearance-none overflow-hidden rounded-full border-0 bg-line;
+}
+
+.progress::-webkit-progress-bar {
+  @apply bg-line;
+}
+
+.progress::-webkit-progress-value {
+  @apply bg-accent-strong;
+}
+
+.progress::-moz-progress-bar {
+  @apply bg-accent-strong;
+}
+
+.checkbox {
+  @apply size-4.5 shrink-0 cursor-pointer accent-accent-strong;
+}
+
+/* A line of a table of songs, and its head. */
+.song-row {
+  @apply flex min-h-14 items-center gap-3 border-b border-line px-2 hover:bg-hover @2xl:min-h-10;
+}
+
+.song-row:has([aria-current="true"]) {
+  @apply bg-selected font-semibold text-accent-text;
+}
+
+.song-row:has([aria-current="true"]) .text-muted {
+  @apply text-accent-text!;
+}
+
+.song-head {
+  @apply hidden min-h-9 items-center gap-3 border-b border-line px-2 text-xs font-semibold text-muted @2xl:flex;
+}
 }

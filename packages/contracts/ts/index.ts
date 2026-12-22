@@ -25,7 +25,6 @@ import type { PlaylistEntryResponse } from "@contracts/generated/PlaylistEntryRe
 import type { PlaylistResponse } from "@contracts/generated/PlaylistResponse";
 import type { ReadyResponse } from "@contracts/generated/ReadyResponse";
 import type { ReleaseSuggestionResponse } from "@contracts/generated/ReleaseSuggestionResponse";
-import type { RootResponse } from "@contracts/generated/RootResponse";
 import type { ScanResponse } from "@contracts/generated/ScanResponse";
 import type { SearchResponse } from "@contracts/generated/SearchResponse";
 import type { SharedMusicResponse } from "@contracts/generated/SharedMusicResponse";
@@ -69,7 +68,6 @@ export type { PlaylistResponse } from "@contracts/generated/PlaylistResponse";
 export type { ReadyResponse } from "@contracts/generated/ReadyResponse";
 export type { ReleaseSuggestionResponse } from "@contracts/generated/ReleaseSuggestionResponse";
 export type { RenamePlaylistRequest } from "@contracts/generated/RenamePlaylistRequest";
-export type { RootResponse } from "@contracts/generated/RootResponse";
 export type { SaveLyricsRequest } from "@contracts/generated/SaveLyricsRequest";
 export type { ScanResponse } from "@contracts/generated/ScanResponse";
 export type { SearchResponse } from "@contracts/generated/SearchResponse";
@@ -84,10 +82,6 @@ export type { TrackOrder } from "@contracts/generated/TrackOrder";
 export type { TrackResponse } from "@contracts/generated/TrackResponse";
 
 export const REQUEST_ID_HEADER = "X-Request-Id";
-
-export const rootResponseSchema = z.object({
-  status: z.string(),
-}) satisfies z.ZodType<RootResponse>;
 
 export const healthResponseSchema = z.object({
   status: z.string(),

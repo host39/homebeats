@@ -10,6 +10,7 @@ pub mod players;
 pub mod playlists;
 pub mod shares;
 pub mod subsonic;
+pub mod web;
 
 use axum::middleware::{from_fn, from_fn_with_state};
 use homebeats_contracts::ErrorResponse;

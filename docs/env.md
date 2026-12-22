@@ -20,6 +20,7 @@ Invalid or missing variables stop the process with a dotted key and every offend
 | `PORT` | No | `3000` | HTTP port |
 | `LOG_LEVEL` | No | `info` | `debug`, `info`, `warn`, or `error` |
 | `MUSIC_DIR` | Yes | none | Folder with the music files, shared by every account. The server creates it when it is missing and needs write access for uploads and deletes. An absolute path outside `local` |
+| `WEB_DIR` | No | none | Folder with the built web app (`apps/web/dist`), which the server then serves at `/`. The image sets it. Without it the server answers the API only |
 | `SCAN_INTERVAL_MINUTES` | No | `15` | Minutes between scans of `MUSIC_DIR` for files added, changed, or removed by hand. `0` scans at startup only |
 | `MAX_UPLOAD_MB` | No | `1024` | Largest file an upload may have |
 | `MUSIC_LOOKUPS` | No | `true` | Lets people look up tags, covers, and lyrics in MusicBrainz, the Cover Art Archive, and LRCLIB ([ADR-008](./adr/008-tags-artwork-and-lookups.md)). `false` keeps the server from contacting them |

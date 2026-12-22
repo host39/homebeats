@@ -56,6 +56,7 @@ pub fn config() -> AppConfig {
         max_upload_bytes: 64 * 1024,
         lookups: None,
         import_program: None,
+        web_dir: None,
     }
 }
 

@@ -40,6 +40,9 @@ expect push "$(git rev-parse HEAD^)" 'true true false false'
 git rm -q apps/web/src/page.tsx
 commit
 expect push "$(git rev-parse HEAD^)" 'false true false false'
+mkdir -p apps/web && touch apps/web/package.json
+commit
+expect push "$(git rev-parse HEAD^)" 'false true false true'
 touch packages/contracts/schema.rs
 commit
 expect push "$(git rev-parse HEAD^)" 'true true false false'

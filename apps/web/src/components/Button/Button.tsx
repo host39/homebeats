@@ -1,24 +1,24 @@
 import type { ButtonHTMLAttributes, FC, PropsWithChildren } from "react";
 
-type ButtonVariant = "blue" | "red" | "white";
+type ButtonVariant = "primary" | "danger" | "plain";
 
 type ButtonProps = {
   variant?: ButtonVariant;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
 const BASE_CLASSES =
-  "inline-flex items-center justify-center rounded-xs px-4 py-2 text-sm font-medium shadow-sm transition disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3.5 text-[13px] font-semibold whitespace-nowrap transition disabled:opacity-50 pointer-coarse:min-h-11";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  blue: "bg-blue-500 text-white hover:bg-blue-600",
-  red: "bg-red-500 text-white hover:bg-red-600",
-  white: "bg-white text-slate-900 hover:bg-slate-50",
+  primary: "border-accent-strong bg-accent-strong text-on-accent hover:opacity-90",
+  danger: "border-line bg-surface text-danger hover:bg-hover",
+  plain: "border-line bg-surface hover:bg-hover",
 };
 
 const Button: FC<PropsWithChildren<ButtonProps>> = ({
   children,
   className,
-  variant = "blue",
+  variant = "plain",
   type = "button",
   ...rest
 }) => (

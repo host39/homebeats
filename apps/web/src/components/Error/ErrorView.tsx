@@ -19,21 +19,19 @@ export const ErrorView: FC<ErrorViewProps> = ({ onRetry }) => {
         alt="Illustration of an unexpected error"
         className="mx-auto mb-6 h-96 w-auto"
       />
-      <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-400">Error</p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+      <p className="text-sm font-medium uppercase tracking-[0.2em] text-muted">Error</p>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
         Something went wrong
       </h1>
-      <p className="mt-3 text-sm text-slate-600 sm:text-base">
+      <p className="mt-3 text-sm text-muted sm:text-base">
         An unexpected error occurred. Please try again.
       </p>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
-        <Button onClick={onRetry} variant="blue">
+        <Button onClick={onRetry} variant="primary">
           Try again
         </Button>
-        <Button onClick={() => navigate(path.home)} variant="white">
-          Go home
-        </Button>
+        <Button onClick={() => navigate(path.home)}>Go home</Button>
       </div>
     </CenteredPage>
   );
