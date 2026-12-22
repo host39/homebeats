@@ -86,6 +86,7 @@ See [local checks](CLAUDE.md#local-checks) for Postgres and Bruno integration te
 | `apps/web` | `@homebeats/web` | Rsbuild and React Router SPA |
 | `packages/core` | `homebeats-core` | Domain entities, services, ports, shared errors and types |
 | `packages/database` | `homebeats-database` | Postgres pool, env, migrations, seed, sqlx repositories |
+| `packages/importer` | `homebeats-importer` | Runs yt-dlp for imports from websites |
 | `packages/lookup` | `homebeats-lookup` | Suggestions from MusicBrainz, the Cover Art Archive, and LRCLIB |
 | `packages/media` | `homebeats-media` | The music folder: listing, reading and editing tags and covers, receiving uploads |
 | `packages/middleware` | `homebeats-middleware` | CORS, deadlines, error handler, request extractors, request id, request logger |
@@ -115,6 +116,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Subsonic players**: [docs/subsonic.md](./docs/subsonic.md) (connecting other players, supported calls)
 - **Offline downloads**: [docs/adr/010-offline-downloads.md](./docs/adr/010-offline-downloads.md) (following changes, copies on devices)
 - **Assistants (MCP)**: [docs/mcp.md](./docs/mcp.md) (connecting an assistant, tools)
+- **Imports**: [docs/adr/012-imports.md](./docs/adr/012-imports.md) (yt-dlp, off until set up)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS

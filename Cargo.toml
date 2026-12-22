@@ -16,6 +16,7 @@ license = "PolyForm-Noncommercial-1.0.0"
 homebeats-contracts = { path = "packages/contracts" }
 homebeats-core = { path = "packages/core" }
 homebeats-database = { path = "packages/database" }
+homebeats-importer = { path = "packages/importer" }
 homebeats-logger = { path = "packages/logger" }
 homebeats-lookup = { path = "packages/lookup" }
 homebeats-media = { path = "packages/media" }

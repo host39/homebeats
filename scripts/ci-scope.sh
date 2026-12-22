@@ -23,7 +23,7 @@ classify() (
         rust=true image=true
         [[ "$path" != packages/contracts/* ]] || web=true ;;
       apps/web/*) web=true ;;
-      apps/api/*|packages/core/*|packages/database/*|packages/logger/*|packages/lookup/*|\
+      apps/api/*|packages/core/*|packages/database/*|packages/importer/*|packages/logger/*|packages/lookup/*|\
       packages/media/*|packages/middleware/*|packages/offline/*|packages/security/*)
         rust=true ;;
       rustfmt.toml) rust=true ;;

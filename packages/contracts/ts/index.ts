@@ -12,6 +12,8 @@ import type { FolderResponse } from "@contracts/generated/FolderResponse";
 import type { GenreResponse } from "@contracts/generated/GenreResponse";
 import type { HealthResponse } from "@contracts/generated/HealthResponse";
 import type { ImportedPlaylistResponse } from "@contracts/generated/ImportedPlaylistResponse";
+import type { ImportItemResponse } from "@contracts/generated/ImportItemResponse";
+import type { ImportResponse } from "@contracts/generated/ImportResponse";
 import type { LibraryResponse } from "@contracts/generated/LibraryResponse";
 import type { LyricLineResponse } from "@contracts/generated/LyricLineResponse";
 import type { LyricsResponse } from "@contracts/generated/LyricsResponse";
@@ -45,6 +47,10 @@ export type { FolderResponse } from "@contracts/generated/FolderResponse";
 export type { GenreResponse } from "@contracts/generated/GenreResponse";
 export type { HealthResponse } from "@contracts/generated/HealthResponse";
 export type { ImportedPlaylistResponse } from "@contracts/generated/ImportedPlaylistResponse";
+export type { ImportItemResponse } from "@contracts/generated/ImportItemResponse";
+export type { ImportItemStatus } from "@contracts/generated/ImportItemStatus";
+export type { ImportResponse } from "@contracts/generated/ImportResponse";
+export type { ImportStatus } from "@contracts/generated/ImportStatus";
 export type { LibraryResponse } from "@contracts/generated/LibraryResponse";
 export type { ListResponse } from "@contracts/generated/ListResponse";
 export type { LyricLineResponse } from "@contracts/generated/LyricLineResponse";
@@ -63,6 +69,7 @@ export type { RootResponse } from "@contracts/generated/RootResponse";
 export type { SaveLyricsRequest } from "@contracts/generated/SaveLyricsRequest";
 export type { ScanResponse } from "@contracts/generated/ScanResponse";
 export type { SearchResponse } from "@contracts/generated/SearchResponse";
+export type { StartImportRequest } from "@contracts/generated/StartImportRequest";
 export type { TagChangesRequest } from "@contracts/generated/TagChangesRequest";
 export type { TagSuggestionResponse } from "@contracts/generated/TagSuggestionResponse";
 export type { TrackOrder } from "@contracts/generated/TrackOrder";
@@ -111,6 +118,7 @@ export const libraryResponseSchema = z.object({
   durationMs: count,
   size: count,
   scan: scanResponseSchema,
+  importsAvailable: z.boolean(),
 }) satisfies z.ZodType<LibraryResponse>;
 
 export const artistResponseSchema = z.object({
@@ -235,6 +243,23 @@ export const lyricsSuggestionResponseSchema = z.object({
   durationMs: count.nullable(),
   lyrics: lyricsResponseSchema,
 }) satisfies z.ZodType<LyricsSuggestionResponse>;
+
+export const importItemResponseSchema = z.object({
+  title: z.string().nullable(),
+  status: z.enum(["added", "known", "failed"]),
+  trackId: z.string().nullable(),
+  problem: z.string().nullable(),
+}) satisfies z.ZodType<ImportItemResponse>;
+
+export const importResponseSchema = z.object({
+  id: z.string(),
+  address: z.string(),
+  wholeList: z.boolean(),
+  status: z.enum(["waiting", "running", "done", "failed", "canceled"]),
+  items: z.array(importItemResponseSchema),
+  problem: z.string().nullable(),
+  createdAt: z.string(),
+}) satisfies z.ZodType<ImportResponse>;
 
 export const playlistResponseSchema = z.object({
   id: z.string(),

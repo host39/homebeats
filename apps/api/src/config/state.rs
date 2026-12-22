@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use homebeats_core::{
-    EditService, LibraryService, LookupService, LyricsService, PlayerService, PlaylistService,
-    ScanService, UploadService,
+    EditService, ImportService, LibraryService, LookupService, LyricsService, PlayerService,
+    PlaylistService, ScanService, UploadService,
 };
 use homebeats_database::DbPool;
 use homebeats_media::MusicFolder;
@@ -19,6 +19,7 @@ pub struct AppState {
     pub config: Arc<AppConfig>,
     pub db: DbPool,
     pub edits: Arc<EditService>,
+    pub imports: Arc<ImportService>,
     pub library: Arc<LibraryService>,
     pub lookups: Arc<LookupService>,
     pub lyrics: Arc<LyricsService>,

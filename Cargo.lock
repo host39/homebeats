@@ -966,6 +966,7 @@ dependencies = [
  "homebeats-contracts",
  "homebeats-core",
  "homebeats-database",
+ "homebeats-importer",
  "homebeats-logger",
  "homebeats-lookup",
  "homebeats-media",
@@ -1034,6 +1035,19 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "homebeats-importer"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "homebeats-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

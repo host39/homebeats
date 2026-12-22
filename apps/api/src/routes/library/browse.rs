@@ -57,7 +57,7 @@ async fn library(
 ) -> Result<Json<DetailsResponse<LibraryResponse>>, HttpError> {
     let summary = state.library.summary().await?;
     Ok(Json(DetailsResponse {
-        data: serializer::library(summary, state.scans.status()),
+        data: serializer::library(summary, state.scans.status(), state.imports.is_available()),
     }))
 }
 

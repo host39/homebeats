@@ -98,7 +98,11 @@ pub fn lyrics_suggestion(suggestion: LyricsSuggestion) -> LyricsSuggestionRespon
     }
 }
 
-pub fn library(summary: LibrarySummary, status: ScanStatus) -> LibraryResponse {
+pub fn library(
+    summary: LibrarySummary,
+    status: ScanStatus,
+    imports_available: bool,
+) -> LibraryResponse {
     LibraryResponse {
         artist_count: summary.artist_count,
         album_count: summary.album_count,
@@ -106,6 +110,7 @@ pub fn library(summary: LibrarySummary, status: ScanStatus) -> LibraryResponse {
         duration_ms: summary.duration_ms,
         size: summary.size,
         scan: scan(status),
+        imports_available,
     }
 }
 

@@ -10,6 +10,10 @@ pub mod ports;
 pub mod shared;
 
 // Domains
+pub use crate::domains::imports::{
+    ImportItem, ImportJob, ImportOutcome, ImportRequest, ImportService, ImportState,
+    SourceDownload, SourceImporter, SourceItem,
+};
 pub use crate::domains::library::{
     Album, AlbumQuery, AlbumSort, Artist, ArtistQuery, Artwork, AudioFile, AudioFormat,
     AudioProperties, ChangeCursor, EditOutcome, EditService, FailedEdit, Folder, Genre,

@@ -21,6 +21,7 @@ hyper-util = { workspace = true, features = ["http1", "server-graceful", "servic
 homebeats-contracts = { workspace = true }
 homebeats-core = { workspace = true }
 homebeats-database = { workspace = true }
+homebeats-importer = { workspace = true }
 homebeats-logger = { workspace = true }
 homebeats-lookup = { workspace = true }
 homebeats-media = { workspace = true }

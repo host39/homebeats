@@ -11,6 +11,7 @@ pub mod edits;
 pub mod envelopes;
 pub mod error;
 pub mod health;
+pub mod imports;
 pub mod library;
 pub mod players;
 pub mod playlists;
@@ -22,6 +23,9 @@ pub use crate::edits::{
 pub use crate::envelopes::{DetailsResponse, ListResponse};
 pub use crate::error::ErrorResponse;
 pub use crate::health::{HealthResponse, ReadyResponse, RootResponse};
+pub use crate::imports::{
+    ImportItemResponse, ImportItemStatus, ImportResponse, ImportStatus, StartImportRequest,
+};
 pub use crate::library::{
     AlbumOrder, AlbumResponse, ArtistResponse, ChangesResponse, FolderResponse, GenreResponse,
     LibraryResponse, ListAlbumsQuery, ListArtistsQuery, ListChangesQuery, ListFoldersQuery,

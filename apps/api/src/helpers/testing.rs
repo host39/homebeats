@@ -1,5 +1,6 @@
 //! Helpers for colocated route tests.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,8 +10,9 @@ use axum::body::{Body, Bytes};
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use homebeats_core::{
-    Artwork, DomainResult, Environment, LogLevel, Lyrics, LyricsSuggestion, MusicCatalog,
-    RecordingQuery, ReleaseSuggestion, TagSuggestion, TrackTags,
+    Artwork, DomainResult, Environment, ImportRequest, LogLevel, Lyrics, LyricsSuggestion,
+    MusicCatalog, RecordingQuery, ReleaseSuggestion, SourceDownload, SourceImporter, SourceItem,
+    StagedUpload, TagSuggestion, TrackTags,
 };
 use homebeats_database::operations::migrate;
 use homebeats_database::{DbConfig, DbPool, DbSsl};
@@ -53,6 +55,7 @@ pub fn config() -> AppConfig {
         scan_interval: None,
         max_upload_bytes: 64 * 1024,
         lookups: None,
+        import_program: None,
     }
 }
 
@@ -65,12 +68,40 @@ pub async fn app_with(config: AppConfig) -> Router {
         identity: auth::identity().await,
         music: MusicFolder::open(folder.path()).expect("opened"),
         catalog: Some(Arc::new(FakeCatalog)),
+        importer: Some(Arc::new(FakeSource)),
     });
     app.router
 }
 
 pub async fn app() -> Router {
     app_with(config()).await
+}
+
+/// Finds one song and one that is private at every address.
+struct FakeSource;
+
+struct FakeDownload(VecDeque<SourceItem>);
+
+#[async_trait]
+impl SourceImporter for FakeSource {
+    async fn start(&self, _request: &ImportRequest) -> DomainResult<Box<dyn SourceDownload>> {
+        let song = SourceItem::File {
+            title: "Found Song".to_owned(),
+        };
+        let private = SourceItem::Problem("Private video.".to_owned());
+        Ok(Box::new(FakeDownload([song, private].into())))
+    }
+}
+
+#[async_trait]
+impl SourceDownload for FakeDownload {
+    async fn next(&mut self) -> DomainResult<Option<SourceItem>> {
+        Ok(self.0.pop_front())
+    }
+
+    async fn copy_to(&mut self, upload: &mut dyn StagedUpload) -> DomainResult<()> {
+        upload.write(&homebeats_media::testing::wav(None)).await
+    }
 }
 
 /// Knows one song, one release, and its cover.
@@ -147,6 +178,7 @@ impl TestServer {
             identity: identity.clone(),
             music: MusicFolder::open(folder.path()).expect("opened"),
             catalog: Some(Arc::new(FakeCatalog)),
+            importer: Some(Arc::new(FakeSource)),
         });
         Self {
             router,
