@@ -28,7 +28,7 @@ tracing::warn!(folder, "database.seed.skipped.no-files");
 ```rust
 tracing::warn!(status, code, reason, request_id, "middleware.error.client");
 tracing::warn!(path, reason = %error, request_id, "middleware.auth.rejected");
-tracing::info!(method, path, status, duration_ms, request_id, "middleware.http.ok");
+tracing::info!(method, route, status, duration_ms, request_id, "middleware.http.ok");
 ```
 
 ## Web

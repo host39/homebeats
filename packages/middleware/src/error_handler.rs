@@ -126,10 +126,11 @@ fn log(error: &HttpError, status: StatusCode, body: &ErrorResponse) {
             "middleware.error.internal"
         );
     } else {
+        // The message can name a track, and the log keeps no record of what people play.
         tracing::warn!(
             status = status_code,
             code,
-            reason = body.error,
+            field = body.field.as_deref(),
             request_id,
             "middleware.error.client"
         );

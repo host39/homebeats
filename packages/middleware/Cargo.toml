@@ -23,6 +23,8 @@ serde_json = { workspace = true }
 # `start_paused` for the deadline tests.
 tokio = { workspace = true, features = ["test-util"] }
 tower = { workspace = true, features = ["util"] }
+# Reads the log lines in tests.
+tracing-subscriber = { workspace = true, features = ["fmt"] }
 
 [lints]
 workspace = true
