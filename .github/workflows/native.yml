@@ -91,6 +91,11 @@ jobs:
             packages/native -> target
             . -> target
 
+      # The cache holds these crates too, and Cargo compares only times: a cache that another run saved
+      # after this checkout would hide the changes.
+      - name: Build the repository's own crates again
+        run: touch packages/*/src/lib.rs
+
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -176,6 +181,11 @@ jobs:
           workspaces: |
             packages/native -> target
             . -> target
+
+      # The cache holds these crates too, and Cargo compares only times: a cache that another run saved
+      # after this checkout would hide the changes.
+      - name: Build the repository's own crates again
+        run: touch packages/*/src/lib.rs
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
