@@ -7,7 +7,8 @@ set -euo pipefail
 SECONDS_TO_WAIT=60
 
 log="$(mktemp)"
-"$@" 2> "$log" &
+# `xvfb-run` sends the errors of its program to standard output.
+"$@" > "$log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -f "$log"' EXIT
 
