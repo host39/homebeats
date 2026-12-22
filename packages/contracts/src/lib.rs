@@ -7,6 +7,7 @@
 //! JSON fields are camelCase on the wire. This crate must not depend on core, database, or
 //! HTTP framework crates.
 
+pub mod device;
 pub mod edits;
 pub mod envelopes;
 pub mod error;
@@ -17,6 +18,10 @@ pub mod players;
 pub mod playlists;
 pub mod shares;
 
+pub use crate::device::{
+    ChooseServerRequest, DeviceResponse, Downloads, SaveFileQuery, SavedFileResponse, Selection,
+    SyncResponse,
+};
 pub use crate::edits::{
     ArtworkQuery, EditTracksRequest, EditedTracksResponse, FailedEditResponse,
     LyricsSuggestionResponse, ReleaseSuggestionResponse, TagChangesRequest, TagSuggestionResponse,

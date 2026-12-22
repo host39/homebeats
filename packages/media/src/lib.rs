@@ -11,7 +11,7 @@ mod tags;
 pub mod testing;
 mod upload;
 
-pub use crate::artwork::{THUMBNAIL_SIZES, thumbnail};
+pub use crate::artwork::{THUMBNAIL_SIZES, read_artwork, thumbnail};
 pub use crate::music_folder::MusicFolder;
 
 use homebeats_core::{DomainError, DomainResult};

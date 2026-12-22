@@ -4,12 +4,13 @@ import { Panel } from "@web/components/Account/Panel";
 import Button from "@web/components/Button/Button";
 import { CopyLink } from "@web/components/Form/CopyLink";
 import { Loaded } from "@web/components/Suspense/Loaded";
-import { API_URL } from "@web/config";
 import { day } from "@web/format";
+import { useServer } from "@web/hooks/useDevice";
 import { useMutate } from "@web/hooks/useMutate";
 import type { FC } from "react";
 
 export const PlayersPanel: FC = () => {
+  const server = useServer();
   const password = useQuery({ queryKey: ["players"], queryFn: fetchPlayerPassword });
   const create = useMutate(createPlayerPassword, ["players"]);
   const remove = useMutate(deletePlayerPassword, ["players"]);
@@ -22,7 +23,7 @@ export const PlayersPanel: FC = () => {
       <Loaded of={password}>
         {create.data ? (
           <div className="mb-4 flex flex-col gap-3">
-            <CopyLink label="Server" link={API_URL || window.location.origin} />
+            <CopyLink label="Server" link={server} />
             <CopyLink label="Username" link={create.data.username} />
             <CopyLink label="Password" link={create.data.password} />
             <p className="text-sm text-muted">The password is shown only now.</p>

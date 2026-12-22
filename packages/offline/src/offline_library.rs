@@ -5,16 +5,15 @@ use std::time::{Duration, Instant};
 use std::{fs, io};
 
 use futures_util::{StreamExt, stream};
-use homebeats_contracts::TrackResponse;
+use homebeats_contracts::{SyncResponse, TrackResponse};
 use homebeats_core::TrackPath;
-use serde::Serialize;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{Mutex, watch};
 
 use crate::client::ServerClient;
 use crate::copies;
 use crate::error::{OfflineError, OfflineResult};
-use crate::index::{Copy, Index, StoredPlaylist};
+use crate::index::{Copy, Index, StoredEntry, StoredPlaylist};
 use crate::settings::OfflineSettings;
 
 const PARALLEL_DOWNLOADS: usize = 3;
@@ -22,26 +21,12 @@ const PARALLEL_DOWNLOADS: usize = 3;
 const SAVE_INTERVAL: Duration = Duration::from_secs(10);
 const MAX_NUMBERED_NAMES: u32 = 1000;
 
-/// How far the device's copies are.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OfflineStatus {
-    pub syncing: bool,
-    /// Tracks this device should have.
-    pub wanted: u64,
-    pub ready: u64,
-    /// Tracks the server could not deliver in the last sync. The next one tries again.
-    pub failed: u64,
-    /// Why the last sync stopped.
-    pub problem: Option<String>,
-}
-
 /// The library as this device has it, readable without a connection.
 pub struct OfflineLibrary {
     /// Where the index is kept, away from the music.
     state: PathBuf,
     index: StateMutex<Index>,
-    status: watch::Sender<OfflineStatus>,
+    status: watch::Sender<SyncResponse>,
     /// One sync at a time.
     running: Mutex<()>,
 }
@@ -57,10 +42,16 @@ impl OfflineLibrary {
     /// `account` names the server and the person, so that another account starts over.
     pub fn open(state: PathBuf, account: &str) -> OfflineResult<Self> {
         let index = Index::load(&state, account)?;
+        let ready = index.copies.len() as u64;
+        let status = SyncResponse {
+            wanted: ready,
+            ready,
+            ..SyncResponse::default()
+        };
         Ok(Self {
             state,
             index: StateMutex::new(index),
-            status: watch::Sender::default(),
+            status: watch::Sender::new(status),
             running: Mutex::default(),
         })
     }
@@ -69,7 +60,7 @@ impl OfflineLibrary {
         self.index.lock().unwrap_or_else(|held| held.into_inner())
     }
 
-    pub fn status(&self) -> watch::Receiver<OfflineStatus> {
+    pub fn status(&self) -> watch::Receiver<SyncResponse> {
         self.status.subscribe()
     }
 
@@ -81,9 +72,15 @@ impl OfflineLibrary {
         self.index().playlists.clone()
     }
 
-    /// Ids of the tracks that play without a connection.
-    pub fn ready(&self) -> HashSet<String> {
-        self.index().copies.keys().cloned().collect()
+    /// The tracks that play without a connection.
+    pub fn ready(&self) -> Vec<TrackResponse> {
+        let index = self.index();
+        let tracks = index.copies.keys().filter_map(|id| index.tracks.get(id));
+        tracks.cloned().collect()
+    }
+
+    pub fn track(&self, id: &str) -> Option<TrackResponse> {
+        self.index().tracks.get(id).cloned()
     }
 
     /// The track's file on this device.
@@ -103,7 +100,7 @@ impl OfflineLibrary {
     ) -> OfflineResult<()> {
         let _running = self.running.lock().await;
         self.status.send_modify(|status| {
-            status.syncing = true;
+            status.running = true;
             status.failed = 0;
             status.problem = None;
         });
@@ -111,7 +108,7 @@ impl OfflineLibrary {
         let saved = self.index().save(&self.state);
         let result = result.and(saved.map_err(OfflineError::from));
         self.status.send_modify(|status| {
-            status.syncing = false;
+            status.running = false;
             status.problem = result.as_ref().err().map(ToString::to_string);
         });
         result
@@ -143,18 +140,23 @@ impl OfflineLibrary {
         let known = self.playlists();
         let mut playlists = Vec::new();
         for playlist in server.playlists().await? {
-            let same = known
-                .iter()
-                .find(|known| known.id == playlist.id && known.revision == playlist.revision);
+            let same = known.iter().find(|known| {
+                known.about.id == playlist.id && known.about.revision == playlist.revision
+            });
             playlists.push(match same {
-                Some(same) => same.clone(),
+                Some(same) => StoredPlaylist {
+                    about: playlist,
+                    entries: same.entries.clone(),
+                },
                 None => {
                     let entries = server.entries(&playlist.id).await?;
+                    let entries = entries.into_iter().map(|entry| StoredEntry {
+                        id: entry.id,
+                        track_id: entry.track.id,
+                    });
                     StoredPlaylist {
-                        id: playlist.id,
-                        name: playlist.name,
-                        revision: playlist.revision,
-                        track_ids: entries.into_iter().map(|entry| entry.track.id).collect(),
+                        about: playlist,
+                        entries: entries.collect(),
                     }
                 }
             });
@@ -288,7 +290,7 @@ fn plan(index: Index, settings: &OfflineSettings) -> OfflineResult<Plan> {
     let folder = &settings.folder;
     let mut wanted = BTreeMap::new();
     for (id, track) in index.tracks {
-        if settings.downloads.include(&track, &index.playlists)
+        if settings.include(&track, &index.playlists)
             && let Some(standard) = copies::standard_path(&track)
         {
             wanted.insert(id, (track, standard));

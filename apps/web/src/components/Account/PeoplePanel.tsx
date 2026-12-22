@@ -16,6 +16,7 @@ import { CopyLink } from "@web/components/Form/CopyLink";
 import { Field } from "@web/components/Form/Field";
 import { Menu, type MenuItem } from "@web/components/Menu/Menu";
 import { Loaded } from "@web/components/Suspense/Loaded";
+import { useServer } from "@web/hooks/useDevice";
 import { useMutate } from "@web/hooks/useMutate";
 import path from "@web/routes/path";
 import { type FC, useState } from "react";
@@ -36,6 +37,7 @@ function state(person: UserResponse): string {
 
 /** Accounts. Managers may change and delete everyone's music, listeners only their own uploads. */
 export const PeoplePanel: FC<{ self: UserResponse }> = ({ self }) => {
+  const server = useServer();
   const people = useQuery({ queryKey: ["people"], queryFn: fetchPeople });
   const [inviting, setInviting] = useState(false);
   const [asking, setAsking] = useState<Asking>();
@@ -115,7 +117,7 @@ export const PeoplePanel: FC<{ self: UserResponse }> = ({ self }) => {
       )}
       {enrollment && (
         <Dialog title="Password Link" onClose={() => setEnrollment(undefined)}>
-          <CopyLink label="Link" link={`${window.location.origin}${path.enroll}#${enrollment}`} />
+          <CopyLink label="Link" link={`${server}${path.enroll}#${enrollment}`} />
           <p className="mt-3 text-sm text-muted">
             Give it only to this person. It works once, sets the password, and is shown only now.
           </p>

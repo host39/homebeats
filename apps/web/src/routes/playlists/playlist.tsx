@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { saveFile } from "@web/api/files";
 import {
   deletePlaylist,
   exportPlaylist,
@@ -17,7 +18,8 @@ import { Menu, type MenuItem } from "@web/components/Menu/Menu";
 import { Loaded } from "@web/components/Suspense/Loaded";
 import { ShareDialog } from "@web/components/Tracks/ShareDialog";
 import { TrackList } from "@web/components/Tracks/TrackList";
-import { length, plural, saveFile } from "@web/format";
+import { length, plural } from "@web/format";
+import { useKeep } from "@web/hooks/useKeep";
 import { useMutate } from "@web/hooks/useMutate";
 import path from "@web/routes/path";
 import { type FC, useState } from "react";
@@ -35,6 +37,7 @@ import { useNavigate } from "react-router-dom";
 
 export const PlaylistView: FC<{ id: string }> = ({ id }) => {
   const navigate = useNavigate();
+  const keep = useKeep();
   const [open, setOpen] = useState<"rename" | "share" | "delete" | null>(null);
   const query = useQuery({ queryKey: ["playlists", id], queryFn: () => fetchPlaylist(id) });
   const list = useQuery({
@@ -56,7 +59,7 @@ export const PlaylistView: FC<{ id: string }> = ({ id }) => {
     ["playlists"]
   );
   const save = useMutate(async () => {
-    saveFile(await exportPlaylist(id), `${playlist?.name ?? "playlist"}.m3u8`);
+    await saveFile(await exportPlaylist(id), `${playlist?.name ?? "playlist"}.m3u8`);
   }, []);
 
   const rowMenu = (index: number): MenuItem[] => {
@@ -99,6 +102,7 @@ export const PlaylistView: FC<{ id: string }> = ({ id }) => {
                   icon: <LuDownload />,
                   action: () => save.mutate(undefined),
                 },
+                ...keep("playlists", id),
                 { label: "Delete", icon: <LuTrash2 />, action: () => setOpen("delete") },
               ]}
             />

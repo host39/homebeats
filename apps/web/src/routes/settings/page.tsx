@@ -8,7 +8,9 @@ import { PlayersPanel } from "@web/components/Account/PlayersPanel";
 import { SessionsPanel } from "@web/components/Account/SessionsPanel";
 import { SharesPanel } from "@web/components/Account/SharesPanel";
 import { TokensPanel } from "@web/components/Account/TokensPanel";
+import { DownloadsPanel } from "@web/components/Device/DownloadsPanel";
 import { PageTitle } from "@web/components/Layout/PageTitle";
+import { DEVICE_URL } from "@web/config";
 import path from "@web/routes/path";
 import type { FC, ReactNode } from "react";
 import { Navigate, NavLink, useParams } from "react-router-dom";
@@ -17,6 +19,9 @@ type Section = { name: string; label: string; content: (user: UserResponse) => R
 
 const SECTIONS: Section[] = [
   { name: "general", label: "General", content: () => <GeneralPanel /> },
+  ...(DEVICE_URL === undefined
+    ? []
+    : [{ name: "downloads", label: "On This Device", content: () => <DownloadsPanel /> }]),
   { name: "library", label: "Library", content: () => <LibraryPanel /> },
   {
     name: "devices",

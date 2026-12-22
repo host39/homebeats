@@ -126,19 +126,8 @@ impl MusicStore for MusicFolder {
     }
 
     async fn read_artwork(&self, path: &TrackPath) -> DomainResult<Option<Artwork>> {
-        let file = self.locate(path);
         // An image in the music folder itself belongs to no album.
-        let folder = path.as_str().contains('/').then(|| file.with_file_name(""));
-        blocking(move || {
-            if let Some(artwork) = artwork::embedded(&file)? {
-                return Ok(Some(artwork));
-            }
-            folder.map_or(Ok(None), |folder| {
-                artwork::beside(&folder)
-                    .map_err(|error| DomainError::internal("media.artwork.read.failed", error))
-            })
-        })
-        .await
+        artwork::read_artwork(self.locate(path), path.as_str().contains('/')).await
     }
 
     async fn write_artwork(

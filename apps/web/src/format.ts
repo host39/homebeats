@@ -28,16 +28,6 @@ export function day(time: string): string {
   return new Date(time).toLocaleDateString(undefined, { dateStyle: "medium" });
 }
 
-/** Saves a file from the browser. */
-export function saveFile(blob: Blob, name: string): void {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  // The browser reads the address after this function has returned.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
-
 /** `FLAC`, from the end of the file's name. */
 export function fileFormat({ path }: { path: string }): string {
   return /\.([^./]+)$/.exec(path)?.[1]?.toUpperCase() ?? "";

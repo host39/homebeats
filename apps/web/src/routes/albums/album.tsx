@@ -14,6 +14,7 @@ import { AddToPlaylist } from "@web/components/Tracks/AddToPlaylist";
 import { ShareDialog } from "@web/components/Tracks/ShareDialog";
 import { rows, TrackList } from "@web/components/Tracks/TrackList";
 import { length, plural } from "@web/format";
+import { useKeep } from "@web/hooks/useKeep";
 import { enqueue } from "@web/player/player";
 import path from "@web/routes/path";
 import { type FC, useState } from "react";
@@ -23,6 +24,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 const AlbumPage: FC = () => {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const keep = useKeep();
   const [open, setOpen] = useState<"playlist" | "share" | "cover" | null>(null);
   const query = useQuery({ queryKey: ["library", "album", id], queryFn: () => fetchAlbum(id) });
   const tracks = useQuery({
@@ -45,6 +47,7 @@ const AlbumPage: FC = () => {
     },
     { label: "Add to Playlist", icon: <LuListPlus />, action: () => setOpen("playlist") },
     { label: "Share Album", icon: <LuShare2 />, action: () => setOpen("share") },
+    ...keep("albums", id),
   ];
   if (changeable) {
     menu.push({ label: "Change Cover", icon: <LuImage />, action: () => setOpen("cover") });

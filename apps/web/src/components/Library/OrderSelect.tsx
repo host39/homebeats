@@ -1,3 +1,4 @@
+import { LuChevronDown } from "react-icons/lu";
 import { useSearchParams } from "react-router-dom";
 
 type OrderSelectProps<T extends string> = { orders: Record<T, string> };
@@ -13,10 +14,10 @@ export function OrderSelect<T extends string>({ orders }: OrderSelectProps<T>) {
   const [, setParams] = useSearchParams();
   const order = useOrder(orders);
   return (
-    <label className="chip gap-0 pr-2">
+    <label className="chip relative gap-0 pr-2">
       Sort:
       <select
-        className="cursor-pointer bg-surface pl-1 focus:outline-none"
+        className="cursor-pointer appearance-none bg-surface pr-5 pl-1 focus:outline-none"
         value={order}
         onChange={(event) => setParams({ order: event.currentTarget.value }, { replace: true })}
       >
@@ -26,6 +27,7 @@ export function OrderSelect<T extends string>({ orders }: OrderSelectProps<T>) {
           </option>
         ))}
       </select>
+      <LuChevronDown className="pointer-events-none absolute right-2 size-4" aria-hidden />
     </label>
   );
 }

@@ -124,6 +124,14 @@ export default {
       ],
     },
     {
+      name: "device-client-only",
+      severity: "error",
+      comment:
+        "packages/device runs in the native apps: it talks to the API and never contains the server",
+      from: "homebeats-device",
+      to: ["homebeats-api", "homebeats-database", "homebeats-lookup", "rsauth", "sqlx", "tauri"],
+    },
+    {
       name: "security-no-infrastructure",
       severity: "error",
       comment: "packages/security is pure cryptography: no database, HTTP, or accounts",

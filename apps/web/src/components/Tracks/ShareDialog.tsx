@@ -1,11 +1,13 @@
 import type { ShareKind, ShareResponse, TrackResponse } from "@homebeats/contracts";
+import { saveFile } from "@web/api/files";
 import { createShare } from "@web/api/sharing";
 import Button from "@web/components/Button/Button";
 import { Dialog } from "@web/components/Dialog/Dialog";
 import { Choice } from "@web/components/Form/Choice";
 import { CopyLink } from "@web/components/Form/CopyLink";
 import { Tabs } from "@web/components/Menu/Tabs";
-import { day, fileFormat, fileName, fileSize, saveFile } from "@web/format";
+import { day, fileFormat, fileName, fileSize } from "@web/format";
+import { useServer } from "@web/hooks/useDevice";
 import { useMutate } from "@web/hooks/useMutate";
 import { downloadUrl, getTicket } from "@web/player/ticket";
 import path from "@web/routes/path";
@@ -24,8 +26,8 @@ type ShareDialogProps = {
 const TABS = { link: "Share Link", file: "Send File" };
 const DAYS = { 1: "1 Day", 7: "7 Days", 30: "30 Days" };
 
-export function shareLink(share: ShareResponse): string {
-  return `${window.location.origin}${path.shared}#${share.token}`;
+export function shareLink(server: string, share: ShareResponse): string {
+  return `${server}${path.shared}#${share.token}`;
 }
 
 /** Hands the file to another app of this device, or saves it where the browser cannot do that. */
@@ -41,7 +43,7 @@ async function sendFile(track: TrackResponse): Promise<void> {
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") return;
     // A long download outlasts the click that has to start this.
-    saveFile(blob, name);
+    await saveFile(blob, name);
   }
 }
 
@@ -58,6 +60,7 @@ export const ShareDialog: FC<ShareDialogProps> = ({ kind, id, name, track, onClo
 /** A link that plays and downloads the music without an account. */
 const ShareLink: FC<{ kind: ShareKind; id: string }> = ({ kind, id }) => {
   const [days, setDays] = useState<`${keyof typeof DAYS}`>("7");
+  const server = useServer();
   const share = useMutate(
     () => createShare({ kind, subjectId: id, days: Number(days) }),
     ["shares"]
@@ -65,7 +68,7 @@ const ShareLink: FC<{ kind: ShareKind; id: string }> = ({ kind, id }) => {
   if (share.data) {
     return (
       <>
-        <CopyLink label="Link" link={shareLink(share.data)} />
+        <CopyLink label="Link" link={shareLink(server, share.data)} />
         <p className="mt-3 text-muted">
           It works until {day(share.data.expiresAt)}. You can end it earlier in Settings.
         </p>

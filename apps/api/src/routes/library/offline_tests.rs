@@ -5,10 +5,9 @@ use std::path::Path;
 
 use axum::body::Body;
 use axum::http::{Method, StatusCode};
+use homebeats_contracts::{Downloads, Selection};
 use homebeats_database::DbPool;
-use homebeats_offline::{
-    Downloads, OfflineError, OfflineLibrary, OfflineSettings, Selection, ServerClient,
-};
+use homebeats_offline::{OfflineError, OfflineLibrary, OfflineSettings, ServerClient};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::net::TcpListener;
