@@ -13,6 +13,6 @@ mod settings;
 
 pub use crate::client::ServerClient;
 pub use crate::error::{OfflineError, OfflineResult};
-pub use crate::index::StoredPlaylist;
-pub use crate::offline_library::{OfflineLibrary, OfflineStatus};
-pub use crate::settings::{Downloads, OfflineSettings, Selection};
+pub use crate::index::{StoredEntry, StoredPlaylist};
+pub use crate::offline_library::OfflineLibrary;
+pub use crate::settings::OfflineSettings;

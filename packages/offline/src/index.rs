@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use homebeats_contracts::{ChangesResponse, TrackResponse};
+use homebeats_contracts::{ChangesResponse, PlaylistResponse, TrackResponse};
 use serde::{Deserialize, Serialize};
 
 const FILE_NAME: &str = "library.json";
@@ -11,10 +11,15 @@ const FILE_NAME: &str = "library.json";
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoredPlaylist {
+    pub about: PlaylistResponse,
+    pub entries: Vec<StoredEntry>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredEntry {
     pub id: String,
-    pub name: String,
-    pub revision: u64,
-    pub track_ids: Vec<String>,
+    pub track_id: String,
 }
 
 /// A file this device downloaded.

@@ -1,5 +1,6 @@
 import "@web/assets/styles/main.css";
 import { RequireSession } from "@web/components/Auth/RequireSession";
+import { RequireServer } from "@web/components/Device/RequireServer";
 import { Shell } from "@web/components/Shell/Shell";
 import { TAB_PLACES } from "@web/components/Shell/tabs";
 import { usePlayer } from "@web/player/player";
@@ -35,24 +36,26 @@ const Start: FC = () => {
 export function AppRouter() {
   return (
     <Routes>
-      <Route path={path.signIn} element={<SignInPage />} />
       <Route path={path.enroll} element={<EnrollPage />} />
       <Route path={path.shared} element={<SharedPage />} />
-      <Route element={<RequireSession />}>
-        <Route path={path.home} element={<Start />} />
-        <Route element={<Shell />}>
-          <Route path={path.queue} element={<QueuePage />} />
-          <Route path={path.playing} element={<PlayingPage />} />
-          <Route path={path.playlist(":id?")} element={<PlaylistsPage />} />
-          <Route path={path.albums} element={<AlbumsPage />} />
-          <Route path={path.album(":id")} element={<AlbumPage />} />
-          <Route path={path.artist(":id?")} element={<ArtistsPage />} />
-          <Route path={path.folders} element={<FoldersPage />} />
-          <Route path={path.songs} element={<SongsPage />} />
-          <Route path={path.lyrics(":id")} element={<LyricsPage />} />
-          <Route path="/edit" element={<EditPage />} />
-          <Route path={path.search} element={<SearchPage />} />
-          <Route path={path.settings(":section?")} element={<SettingsPage />} />
+      <Route element={<RequireServer />}>
+        <Route path={path.signIn} element={<SignInPage />} />
+        <Route element={<RequireSession />}>
+          <Route path={path.home} element={<Start />} />
+          <Route element={<Shell />}>
+            <Route path={path.queue} element={<QueuePage />} />
+            <Route path={path.playing} element={<PlayingPage />} />
+            <Route path={path.playlist(":id?")} element={<PlaylistsPage />} />
+            <Route path={path.albums} element={<AlbumsPage />} />
+            <Route path={path.album(":id")} element={<AlbumPage />} />
+            <Route path={path.artist(":id?")} element={<ArtistsPage />} />
+            <Route path={path.folders} element={<FoldersPage />} />
+            <Route path={path.songs} element={<SongsPage />} />
+            <Route path={path.lyrics(":id")} element={<LyricsPage />} />
+            <Route path="/edit" element={<EditPage />} />
+            <Route path={path.search} element={<SearchPage />} />
+            <Route path={path.settings(":section?")} element={<SettingsPage />} />
+          </Route>
         </Route>
       </Route>
       <Route path={path.notFound} element={<NotFoundPage />} />

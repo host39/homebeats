@@ -2,7 +2,7 @@
 
 use std::fs::{self, File};
 use std::io::{self, Cursor, ErrorKind};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use homebeats_core::{Artwork, DomainError, DomainResult};
 use image::codecs::jpeg::JpegEncoder;
@@ -27,7 +27,7 @@ const MAX_PIXEL_BYTES: u64 = 128 * 1024 * 1024;
 static RESIZES: Semaphore = Semaphore::const_new(2);
 
 /// The front cover inside the file, or else its first picture.
-pub fn embedded(path: &Path) -> DomainResult<Option<Artwork>> {
+fn embedded(path: &Path) -> DomainResult<Option<Artwork>> {
     let file = File::open(path).map_err(tags::read_failed)?;
     let tagged = tags::probe(path, &file, true)?;
     let pictures: Vec<Picture> = tagged.tags().iter().flat_map(pictures).collect();
@@ -37,6 +37,21 @@ pub fn embedded(path: &Path) -> DomainResult<Option<Artwork>> {
     // A picture in another format counts as none.
     let picture = front.or(pictures.first());
     Ok(picture.and_then(|picture| Artwork::new(picture.data().to_vec()).ok()))
+}
+
+/// The cover of one music file: the one inside, or with `look_beside` an image in its folder.
+pub async fn read_artwork(file: PathBuf, look_beside: bool) -> DomainResult<Option<Artwork>> {
+    blocking(move || {
+        if let Some(artwork) = embedded(&file)? {
+            return Ok(Some(artwork));
+        }
+        let folder = file.parent().filter(|_| look_beside);
+        folder.map_or(Ok(None), |folder| {
+            beside(folder)
+                .map_err(|error| DomainError::internal("media.artwork.read.failed", error))
+        })
+    })
+    .await
 }
 
 pub fn pictures(tag: &Tag) -> Vec<Picture> {
@@ -55,7 +70,7 @@ pub fn pictures(tag: &Tag) -> Vec<Picture> {
 }
 
 /// The cover image lying in `folder`. Links are not followed.
-pub fn beside(folder: &Path) -> io::Result<Option<Artwork>> {
+fn beside(folder: &Path) -> io::Result<Option<Artwork>> {
     for name in NAMES {
         for extension in EXTENSIONS {
             let file = folder.join(format!("{name}.{extension}"));

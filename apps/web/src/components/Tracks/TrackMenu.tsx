@@ -1,12 +1,13 @@
 import type { TrackResponse } from "@homebeats/contracts";
+import { saveTrack } from "@web/api/files";
 import { deleteTrack } from "@web/api/library";
 import { Confirm } from "@web/components/Dialog/Confirm";
 import { Menu, type MenuItem } from "@web/components/Menu/Menu";
 import { openDialog } from "@web/components/Shell/dialogs";
 import { notify } from "@web/components/Shell/Notices";
+import { useKeep } from "@web/hooks/useKeep";
 import { useMutate } from "@web/hooks/useMutate";
 import { enqueue } from "@web/player/player";
-import { downloadUrl, getTicket } from "@web/player/ticket";
 import path from "@web/routes/path";
 import { type FC, useState } from "react";
 import {
@@ -23,14 +24,12 @@ import {
   LuUserRound,
 } from "react-icons/lu";
 
-async function download(trackId: string) {
-  window.location.assign(downloadUrl(trackId, await getTicket()));
-}
-
 /** Everything one song can do. */
 export const TrackMenu: FC<{ track: TrackResponse; before?: MenuItem[] }> = ({ track, before }) => {
   const [deleting, setDeleting] = useState(false);
   const remove = useMutate(deleteTrack, ["library", "playlists"]);
+  const save = useMutate(saveTrack, []);
+  const keep = useKeep();
   const trackId = track.id;
 
   const items: MenuItem[] = [
@@ -59,11 +58,8 @@ export const TrackMenu: FC<{ track: TrackResponse; before?: MenuItem[] }> = ({ t
     { label: "Go to Album", icon: <LuDisc3 />, action: path.album(track.albumId) },
     { label: "Go to Artist", icon: <LuUserRound />, action: path.artist(track.artistId) },
     { label: "Send Song", icon: <LuSend />, action: () => openDialog({ name: "send", trackId }) },
-    {
-      label: "Download",
-      icon: <LuDownload />,
-      action: () => void download(trackId).catch(() => notify("The download did not start.")),
-    },
+    { label: "Download", icon: <LuDownload />, action: () => save.mutate(trackId) },
+    ...keep("tracks", trackId),
     {
       label: "Song Details",
       icon: <LuInfo />,

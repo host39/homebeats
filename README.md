@@ -84,12 +84,15 @@ See [local checks](CLAUDE.md#local-checks) for Postgres and Bruno integration te
 | --- | --- | --- |
 | `apps/api` | `homebeats-api` | axum HTTP server, composition root, OpenAPI routes and manual migration command |
 | `apps/web` | `@homebeats/web` | Rsbuild and React Router SPA |
+| `apps/dap` | `homebeats-dap` | [Desktop app](./apps/dap/README.md) for Linux, Windows, and macOS |
 | `packages/core` | `homebeats-core` | Domain entities, services, ports, shared errors and types |
 | `packages/database` | `homebeats-database` | Postgres pool, env, migrations, seed, sqlx repositories |
+| `packages/device` | `homebeats-device` | The API on the device for the native apps: forwards to the server, plays and lists the copies |
 | `packages/importer` | `homebeats-importer` | Runs yt-dlp for imports from websites |
 | `packages/lookup` | `homebeats-lookup` | Suggestions from MusicBrainz, the Cover Art Archive, and LRCLIB |
 | `packages/media` | `homebeats-media` | The music folder: listing, reading and editing tags and covers, receiving uploads |
 | `packages/middleware` | `homebeats-middleware` | CORS, deadlines, error handler, request extractors, request id, request logger |
+| `packages/native` | `homebeats-native` | What the Tauri apps share, and their own Cargo workspace |
 | `packages/offline` | `homebeats-offline` | Offline music for the native apps: follows changes, keeps the chosen files |
 | `packages/security` | `homebeats-security` | Secret key, signed media tickets and share links, sealed player passwords |
 | `packages/logger` | `homebeats-logger` | tracing subscriber (readable locally, JSON elsewhere) |
@@ -119,6 +122,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Imports**: [docs/adr/012-imports.md](./docs/adr/012-imports.md) (yt-dlp, off until set up)
 - **Sharing**: [docs/adr/013-sharing.md](./docs/adr/013-sharing.md) (links for people without an account)
 - **Web app**: [docs/adr/014-web-app.md](./docs/adr/014-web-app.md) (how it is served, and what stays on the device)
+- **Native apps**: [docs/adr/015-native-apps.md](./docs/adr/015-native-apps.md) (the web app in a window, music on the device)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS

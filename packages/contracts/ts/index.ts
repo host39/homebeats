@@ -5,6 +5,8 @@
 import type { AlbumResponse } from "@contracts/generated/AlbumResponse";
 import type { ArtistResponse } from "@contracts/generated/ArtistResponse";
 import type { ChangesResponse } from "@contracts/generated/ChangesResponse";
+import type { DeviceResponse } from "@contracts/generated/DeviceResponse";
+import type { Downloads } from "@contracts/generated/Downloads";
 import type { EditedTracksResponse } from "@contracts/generated/EditedTracksResponse";
 import type { ErrorResponse } from "@contracts/generated/ErrorResponse";
 import type { FailedEditResponse } from "@contracts/generated/FailedEditResponse";
@@ -25,11 +27,14 @@ import type { PlaylistEntryResponse } from "@contracts/generated/PlaylistEntryRe
 import type { PlaylistResponse } from "@contracts/generated/PlaylistResponse";
 import type { ReadyResponse } from "@contracts/generated/ReadyResponse";
 import type { ReleaseSuggestionResponse } from "@contracts/generated/ReleaseSuggestionResponse";
+import type { SavedFileResponse } from "@contracts/generated/SavedFileResponse";
 import type { ScanResponse } from "@contracts/generated/ScanResponse";
 import type { SearchResponse } from "@contracts/generated/SearchResponse";
+import type { Selection } from "@contracts/generated/Selection";
 import type { SharedMusicResponse } from "@contracts/generated/SharedMusicResponse";
 import type { SharedTrackResponse } from "@contracts/generated/SharedTrackResponse";
 import type { ShareResponse } from "@contracts/generated/ShareResponse";
+import type { SyncResponse } from "@contracts/generated/SyncResponse";
 import type { TagSuggestionResponse } from "@contracts/generated/TagSuggestionResponse";
 import type { TrackResponse } from "@contracts/generated/TrackResponse";
 import { z } from "zod";
@@ -42,6 +47,8 @@ export type { ChangesResponse } from "@contracts/generated/ChangesResponse";
 export type { CreatePlaylistRequest } from "@contracts/generated/CreatePlaylistRequest";
 export type { CreateShareRequest } from "@contracts/generated/CreateShareRequest";
 export type { DetailsResponse } from "@contracts/generated/DetailsResponse";
+export type { DeviceResponse } from "@contracts/generated/DeviceResponse";
+export type { Downloads } from "@contracts/generated/Downloads";
 export type { EditedTracksResponse } from "@contracts/generated/EditedTracksResponse";
 export type { EditTracksRequest } from "@contracts/generated/EditTracksRequest";
 export type { ErrorResponse } from "@contracts/generated/ErrorResponse";
@@ -71,6 +78,7 @@ export type { RenamePlaylistRequest } from "@contracts/generated/RenamePlaylistR
 export type { SaveLyricsRequest } from "@contracts/generated/SaveLyricsRequest";
 export type { ScanResponse } from "@contracts/generated/ScanResponse";
 export type { SearchResponse } from "@contracts/generated/SearchResponse";
+export type { Selection } from "@contracts/generated/Selection";
 export type { SharedMusicResponse } from "@contracts/generated/SharedMusicResponse";
 export type { SharedTrackResponse } from "@contracts/generated/SharedTrackResponse";
 export type { ShareKind } from "@contracts/generated/ShareKind";
@@ -332,3 +340,37 @@ export const sharedMusicResponseSchema = z.object({
   expiresAt: z.string(),
   tracks: z.array(sharedTrackResponseSchema),
 }) satisfies z.ZodType<SharedMusicResponse>;
+
+const selectionSchema = z.object({
+  artists: z.array(z.string()),
+  albums: z.array(z.string()),
+  playlists: z.array(z.string()),
+  tracks: z.array(z.string()),
+}) satisfies z.ZodType<Selection>;
+
+const downloadsSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("everything") }),
+  selectionSchema.extend({ kind: z.literal("selected") }),
+  z.object({ kind: z.literal("nothing") }),
+]) satisfies z.ZodType<Downloads>;
+
+const syncResponseSchema = z.object({
+  running: z.boolean(),
+  wanted: count,
+  ready: count,
+  failed: count,
+  problem: z.string().nullable(),
+}) satisfies z.ZodType<SyncResponse>;
+
+export const deviceResponseSchema = z.object({
+  server: z.string().nullable(),
+  online: z.boolean(),
+  downloads: downloadsSchema,
+  folder: z.string(),
+  folderChangeable: z.boolean(),
+  sync: syncResponseSchema,
+}) satisfies z.ZodType<DeviceResponse>;
+
+export const savedFileResponseSchema = z.object({
+  path: z.string(),
+}) satisfies z.ZodType<SavedFileResponse>;

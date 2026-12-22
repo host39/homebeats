@@ -1,3 +1,4 @@
+import { Connection } from "@web/components/Device/Connection";
 import { MiniPlayer } from "@web/components/Player/MiniPlayer";
 import { PlayerPanel } from "@web/components/Player/PlayerPanel";
 import { Dialogs } from "@web/components/Shell/Dialogs";
@@ -23,6 +24,7 @@ export const Shell: FC = () => {
   return (
     <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
       <TopBar />
+      <Connection />
       <div className="flex min-h-0 flex-1">
         <main
           ref={scroller}

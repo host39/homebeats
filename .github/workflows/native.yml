@@ -1,0 +1,120 @@
+name: Desktop apps
+
+# The Tauri apps need system libraries and a long build, so they run only when their own crates
+# change. Each package is started once: a green run is the compatibility result for its system.
+on:
+  pull_request:
+    paths:
+      - "apps/dap/**"
+      - "packages/contracts/**"
+      - "packages/device/**"
+      - "packages/media/**"
+      - "packages/native/**"
+      - "packages/offline/**"
+      - "native.mk"
+      - "scripts/smoke-desktop.sh"
+      - ".github/workflows/native.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "apps/web/**"
+      - "apps/dap/**"
+      - "packages/contracts/**"
+      - "packages/device/**"
+      - "packages/media/**"
+      - "packages/native/**"
+      - "packages/offline/**"
+      - "native.mk"
+      - "scripts/smoke-desktop.sh"
+      - ".github/workflows/native.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Ubuntu: an AppImage runs on systems with this glibc or newer.
+          - system: Linux
+            runner: ubuntu-22.04
+            program: xvfb-run -a packages/native/target/release/homebeats
+          - system: macOS
+            runner: macos-latest
+            program: packages/native/target/release/homebeats
+          - system: Windows
+            runner: windows-latest
+            program: packages/native/target/release/homebeats.exe
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      # The runner has no NASM for aws-lc.
+      AWS_LC_SYS_PREBUILT_NASM: ${{ runner.os == 'Windows' && '1' || '0' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev file xvfb \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+
+      # rustup ships with the runner, so no third-party action sets up Rust.
+      - name: Setup Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update --component clippy,rustfmt
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: native
+          workspaces: packages/native -> target
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the app (rustfmt, Clippy, tests)
+        if: runner.os == 'Linux'
+        run: make native-check
+
+      - name: Build the packages
+        run: pnpm --filter @homebeats/dap tauri build
+
+      - name: Start the app
+        run: bash scripts/smoke-desktop.sh ${{ matrix.program }}
+
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebeats-${{ matrix.system }}
+          path: |
+            packages/native/target/release/bundle/deb/*.deb
+            packages/native/target/release/bundle/appimage/*.AppImage
+            packages/native/target/release/bundle/dmg/*.dmg
+            packages/native/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

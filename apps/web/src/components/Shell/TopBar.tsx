@@ -5,6 +5,7 @@ import { Menu } from "@web/components/Menu/Menu";
 import { openDialog } from "@web/components/Shell/dialogs";
 import { SearchBox } from "@web/components/Shell/SearchBox";
 import { TAB_PLACES } from "@web/components/Shell/tabs";
+import { useServer } from "@web/hooks/useDevice";
 import { usePreferences } from "@web/preferences";
 import path from "@web/routes/path";
 import type { FC } from "react";
@@ -25,6 +26,7 @@ const Avatar: FC<{ name: string }> = ({ name }) => (
 /** The tabs, which are icons on a phone, the search, and the menu. */
 export const TopBar: FC = () => {
   const user = useUser();
+  const server = useServer();
   const { tabs, hiddenTabs } = usePreferences();
   return (
     <header className="flex h-13 shrink-0 items-center border-b border-line bg-surface pr-1 lg:h-14 lg:pr-3 lg:pl-4">
@@ -67,7 +69,9 @@ export const TopBar: FC = () => {
               <Avatar name={user.displayName} />
               <span className="min-w-0">
                 <b className="block truncate">{user.displayName}</b>
-                <span className="block truncate text-xs text-muted">{window.location.host}</span>
+                <span className="block truncate text-xs text-muted">
+                  {server.replace(/^https?:\/\//, "")}
+                </span>
               </span>
             </div>
           }

@@ -9,8 +9,8 @@ import { CopyLink } from "@web/components/Form/CopyLink";
 import { Field } from "@web/components/Form/Field";
 import { Switch } from "@web/components/Form/Switch";
 import { Loaded } from "@web/components/Suspense/Loaded";
-import { API_URL } from "@web/config";
 import { day } from "@web/format";
+import { useServer } from "@web/hooks/useDevice";
 import { useMutate } from "@web/hooks/useMutate";
 import { type FC, useState } from "react";
 
@@ -18,6 +18,7 @@ const DAYS = { 30: "30 Days", 90: "90 Days", 365: "1 Year" };
 
 /** Access tokens: an assistant signs in with one over MCP. */
 export const TokensPanel: FC = () => {
+  const server = useServer();
   const tokens = useQuery({ queryKey: ["tokens"], queryFn: fetchAccessTokens });
   const remove = useMutate(deleteAccessToken, ["tokens"]);
   const [creating, setCreating] = useState(false);
@@ -26,7 +27,7 @@ export const TokensPanel: FC = () => {
       title="Assistants"
       about="An assistant that speaks MCP finds music and manages playlists with a token of yours."
     >
-      <CopyLink label="MCP Address" link={mcpAddress()} />
+      <CopyLink label="MCP Address" link={`${server}/mcp`} />
       <div className="my-3">
         <Loaded of={tokens}>
           <ul>
@@ -54,11 +55,8 @@ export const TokensPanel: FC = () => {
   );
 };
 
-function mcpAddress(): string {
-  return `${API_URL || window.location.origin}/mcp`;
-}
-
 const TokenDialog: FC<{ onClose: () => void }> = ({ onClose }) => {
+  const server = useServer();
   const [name, setName] = useState("");
   const [canWrite, setCanWrite] = useState(false);
   const [days, setDays] = useState<`${keyof typeof DAYS}`>("90");
@@ -75,7 +73,7 @@ const TokenDialog: FC<{ onClose: () => void }> = ({ onClose }) => {
           <CopyLink label="Token" link={token} />
           <CopyLink
             label="Command for Claude Code"
-            link={`claude mcp add --transport http homebeats ${mcpAddress()} --header "Authorization: Bearer ${token}"`}
+            link={`claude mcp add --transport http homebeats ${server}/mcp --header "Authorization: Bearer ${token}"`}
           />
           <p className="text-muted">
             The token is shown only now. Whoever has it can use your account.

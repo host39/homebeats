@@ -4,9 +4,11 @@ import { PageTitle } from "@web/components/Layout/PageTitle";
 import { AlbumGrid } from "@web/components/Library/AlbumGrid";
 import { BackButton, ListHeader } from "@web/components/Library/ListHeader";
 import { PlayButtons } from "@web/components/Library/PlayButtons";
+import { Menu } from "@web/components/Menu/Menu";
 import { Loaded } from "@web/components/Suspense/Loaded";
 import { rows, TrackList } from "@web/components/Tracks/TrackList";
 import { plural } from "@web/format";
+import { useKeep } from "@web/hooks/useKeep";
 import path from "@web/routes/path";
 import type { FC } from "react";
 
@@ -23,6 +25,7 @@ export const ArtistView: FC<{ id: string }> = ({ id }) => {
     queryKey: ["library", "artist", id, "tracks"],
     queryFn: () => fetchTracks({ artistId: id, ...WHOLE }),
   });
+  const keeping = useKeep()("artists", artist.data?.name ?? "");
   const songs = tracks.data?.items ?? [];
   return (
     <Loaded of={artist}>
@@ -38,6 +41,9 @@ export const ArtistView: FC<{ id: string }> = ({ id }) => {
             }
           >
             <PlayButtons tracks={songs} />
+            {keeping.length > 0 && (
+              <Menu label={`Actions for ${artist.data.name}`} items={keeping} />
+            )}
           </ListHeader>
           {albums.data && albums.data.items.length > 0 && (
             <section className="mb-6" aria-label="Albums">

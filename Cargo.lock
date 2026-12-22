@@ -1038,6 +1038,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "homebeats-device"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "getrandom 0.4.3",
+ "homebeats-contracts",
+ "homebeats-core",
+ "homebeats-media",
+ "homebeats-middleware",
+ "homebeats-offline",
+ "http-body-util",
+ "jiff 0.2.46",
+ "reqwest",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tower",
+ "tower-http 0.7.1",
+ "tracing",
+ "webpki-roots",
+]
+
+[[package]]
 name = "homebeats-importer"
 version = "0.0.0"
 dependencies = [

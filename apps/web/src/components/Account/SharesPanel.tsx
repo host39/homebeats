@@ -6,10 +6,12 @@ import { CopyLink } from "@web/components/Form/CopyLink";
 import { Loaded } from "@web/components/Suspense/Loaded";
 import { shareLink } from "@web/components/Tracks/ShareDialog";
 import { day } from "@web/format";
+import { useServer } from "@web/hooks/useDevice";
 import { useMutate } from "@web/hooks/useMutate";
 import type { FC } from "react";
 
 export const SharesPanel: FC = () => {
+  const server = useServer();
   const shares = useQuery({ queryKey: ["shares"], queryFn: fetchShares });
   const end = useMutate(deleteShare, ["shares"]);
   return (
@@ -21,7 +23,7 @@ export const SharesPanel: FC = () => {
               <div className="min-w-56 flex-1">
                 <CopyLink
                   label={`${share.name}, until ${day(share.expiresAt)}`}
-                  link={shareLink(share)}
+                  link={shareLink(server, share)}
                 />
               </div>
               <Button variant="danger" onClick={() => end.mutate(share.id)}>
