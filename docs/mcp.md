@@ -4,7 +4,7 @@ An assistant that speaks MCP can search your library, make and change playlists,
 
 ## Connect an Assistant
 
-1. Make a personal access token: `POST /api/auth/tokens` soon after signing in. A token with the scope `read` can only look. Playlists and edits need `write`.
+1. Make an access token in the web app under Settings, Assistants (or with `POST /api/auth/tokens` soon after signing in). A token can only look unless you allow changes, which playlists and edits need.
 2. Add an MCP server of the type Streamable HTTP with the address `https://music.example.com/mcp` and the header `Authorization: Bearer <token>`.
 
 For example in Claude Code:

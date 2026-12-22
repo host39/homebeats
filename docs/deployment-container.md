@@ -1,6 +1,6 @@
 # Container Deployment
 
-The [API image](../apps/api/Dockerfile) runs a static Rust server as UID and GID `10001`. The `scratch` image contains only `/server` and a CA bundle. It needs PostgreSQL and an external reverse proxy for HTTPS. Serve the web bundle separately.
+The [API image](../apps/api/Dockerfile) runs a static Rust server as UID and GID `10001`. The `scratch` image contains only `/server`, the web app in `/web`, and a CA bundle. It needs PostgreSQL and an external reverse proxy for HTTPS.
 
 ## Build and Run
 
@@ -39,7 +39,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && pip install --no-cache-dir "yt-dlp[default]" deno
 COPY --from=homebeats-api /server /server
-ENV HOST=0.0.0.0 PORT=3000 IMPORT_PROGRAM=/usr/local/bin/yt-dlp
+COPY --from=homebeats-api /web /web
+ENV HOST=0.0.0.0 PORT=3000 WEB_DIR=/web IMPORT_PROGRAM=/usr/local/bin/yt-dlp
 EXPOSE 3000
 USER 10001:10001
 ENTRYPOINT ["/server"]
@@ -73,6 +74,10 @@ Probe the server from the host or proxy. The runtime image has no shell or HTTP 
 On `SIGTERM` the server stops accepting connections, finishes in-flight requests and closes the pool.
 
 ## Web App
+
+The image serves the web app at `/`, on the same address as the API, so it needs no further setup. The first visit asks for the setup token from the server's log and makes the administrator's account. The server sends a strict content security policy with the app; keep it when the proxy adds headers of its own.
+
+To host the web app elsewhere, build it with the address of the API:
 
 ```bash
 pnpm install --frozen-lockfile

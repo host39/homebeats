@@ -23,7 +23,7 @@ pub use crate::edits::{
 };
 pub use crate::envelopes::{DetailsResponse, ListResponse};
 pub use crate::error::ErrorResponse;
-pub use crate::health::{HealthResponse, ReadyResponse, RootResponse};
+pub use crate::health::{HealthResponse, ReadyResponse};
 pub use crate::imports::{
     ImportItemResponse, ImportItemStatus, ImportResponse, ImportStatus, StartImportRequest,
 };

@@ -7,7 +7,7 @@ Where each requirement in [requirements.md](./requirements.md) is tracked. "Serv
 | Accounts with RSAuth, server music directory, upload, streaming | [#5](https://github.com/host39/homebeats/issues/5) | [#10](https://github.com/host39/homebeats/issues/10), [#12](https://github.com/host39/homebeats/issues/12), [#13](https://github.com/host39/homebeats/issues/13), [#14](https://github.com/host39/homebeats/issues/14) |
 | Browse by artist, album, folder and recently added; search | [#5](https://github.com/host39/homebeats/issues/5) | [#10](https://github.com/host39/homebeats/issues/10) |
 | Shuffle, repeat, volume | Not applicable, playback state lives in the player | [#10](https://github.com/host39/homebeats/issues/10) |
-| Equalizer, if its value justifies the effort | Not applicable | Deferred, decide with the first client in [#10](https://github.com/host39/homebeats/issues/10) |
+| Equalizer, if its value justifies the effort | Not applicable | [#10](https://github.com/host39/homebeats/issues/10): five bands in the web app |
 | Playlists that sync across devices, relative-path M3U | [#7](https://github.com/host39/homebeats/issues/7) | [#10](https://github.com/host39/homebeats/issues/10) |
 | Synchronized lyrics in LRC | [#7](https://github.com/host39/homebeats/issues/7), [#8](https://github.com/host39/homebeats/issues/8) | [#10](https://github.com/host39/homebeats/issues/10) |
 | Artwork, tag editing, batch edits, lyrics and metadata lookup | [#8](https://github.com/host39/homebeats/issues/8) | [#15](https://github.com/host39/homebeats/issues/15) |

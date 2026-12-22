@@ -12,7 +12,6 @@
 **/*.env
 **/*.key
 **/*.pem
-apps/web
 packages/native
 docs
 music

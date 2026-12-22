@@ -1,0 +1,23 @@
+# ADR-014: Web App
+
+Status: Accepted
+
+## Context
+
+People need a compact client for the whole library in any browser, on a phone as well as on a large screen ([#10](https://github.com/host39/homebeats/issues/10), [#15](https://github.com/host39/homebeats/issues/15), [#17](https://github.com/host39/homebeats/issues/17)).
+
+## Decision
+
+- **The server serves the app.** `WEB_DIR` points at the built bundle, and the image has it. One address needs no CORS and no second host. Unknown paths outside `/api`, `/health`, `/mcp`, and `/rest` answer `index.html`. The content security policy allows only the server itself; `wasm-unsafe-eval` is there for the OPAQUE sign-in.
+- **The player lives outside React** (`apps/web/src/player`): one audio element, the queues, and the equalizer. Screens read it through `usePlayer`.
+- **Playback state stays on the device**: queues, position, volume, equalizer, and the look of the app are in `localStorage`. Queues and position go away when the person signs out.
+- **Favourites are a playlist** with the name "Favourites". They sync, export, and show in Subsonic players like any other playlist, without an API of their own.
+- **Many songs change one after another.** Each song has its own result, a failed one can be tried again, and leaving the screen stops the rest.
+- **The app only streams.** Offline music belongs to the native apps ([ADR-010](./010-offline-downloads.md)).
+- **No fonts from the web.** The app names Inter and Noto Serif and falls back to the fonts of the system.
+
+## Consequences
+
+- The web app and the server have the same version in an image.
+- Renaming the "Favourites" playlist starts a new, empty set of favourites.
+- "Shuffle All" takes 500 random songs, as many as one request gives.

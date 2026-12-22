@@ -10,6 +10,7 @@ pub mod routes;
 use std::sync::Arc;
 
 use axum::Router;
+use axum::extract::Request;
 use axum::middleware::from_fn;
 use homebeats_core::{
     EditService, ImportService, LibraryRepository, LibraryService, LookupService, LyricsService,
@@ -65,6 +66,7 @@ pub fn create_app(dependencies: AppDependencies) -> App {
         allow_localhost: config.environment.is_local(),
         allowed_origins: config.cors_allowed_origins.clone(),
     };
+    let web = config.web_dir.as_deref().map(routes::web::files);
     let library: Arc<dyn LibraryRepository> = Arc::new(SqlxLibraryRepository::new(db.clone()));
     let playlists: Arc<dyn PlaylistRepository> = Arc::new(SqlxPlaylistRepository::new(db.clone()));
     let store: Arc<dyn MusicStore> = Arc::new(music.clone());
@@ -114,7 +116,12 @@ pub fn create_app(dependencies: AppDependencies) -> App {
     };
 
     let (router, openapi) = routes::router(&state.identity, &state.tickets).split_for_parts();
-    let router = router.fallback(not_found);
+    let router = match web {
+        Some(files) => {
+            router.fallback(move |request: Request| routes::web::serve(files.clone(), request))
+        }
+        None => router.fallback(not_found),
+    };
 
     // `layer` wraps everything added before it, so the last layer is the outermost.
     #[cfg(feature = "docs")]

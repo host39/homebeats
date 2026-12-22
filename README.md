@@ -12,7 +12,7 @@
 
 Your music library, on a server you run. Homebeats streams your own files to web, Android, iOS and desktop clients, with offline playback, synced playlists, artwork, metadata and lyrics management, Subsonic-compatible access, and MCP tools for assistant-built playlists.
 
-In development. The server comes first, then the clients. The roadmap is the [GitHub issues](https://github.com/host39/homebeats/issues), and [requirements coverage](./docs/product/coverage.md) maps each requirement to one. The project started from the shared [Rust template](https://github.com/atb00ker/template-rust-init).
+In development. The server and the web app work; the Android, iOS and desktop apps come next. The roadmap is the [GitHub issues](https://github.com/host39/homebeats/issues), and [requirements coverage](./docs/product/coverage.md) maps each requirement to one. The project started from the shared [Rust template](https://github.com/atb00ker/template-rust-init).
 
 ---
 
@@ -35,9 +35,9 @@ make dev            # Postgres, API on :3000 + web on :4000
 
 The API applies pending PostgreSQL migrations before listening. For manual deployment, see [migration settings](./docs/deployment-container.md#migrations).
 
-Open <http://localhost:4000>. The home page calls the API's `/health` endpoint and shows its status. In `local`, the OpenAPI document is at <http://localhost:3000/doc> and Swagger UI at <http://localhost:3000/ui>.
+Open <http://localhost:4000>. The first visit makes the administrator's account with the setup token from `apps/api/.env.local`. In `local`, the OpenAPI document is at <http://localhost:3000/doc> and Swagger UI at <http://localhost:3000/ui>.
 
-Put music into `music/` in the repository root, or upload it through the API. The first account needs the setup token from `apps/api/.env.local`.
+Put music into `music/` in the repository root, or upload it in the web app.
 
 For a single app:
 
