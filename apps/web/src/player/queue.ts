@@ -1,5 +1,7 @@
 // The play queue as plain values. Every function returns a new queue.
 
+import { randomId } from "@web/randomId";
+
 /** What the player needs to know about a track. */
 export type PlayerTrack = {
   id: string;
@@ -29,7 +31,7 @@ export const EMPTY_QUEUE: Queue = { items: [], index: -1, unshuffled: null };
 type Random = () => number;
 
 function items(tracks: PlayerTrack[]): QueueItem[] {
-  return tracks.map((track) => ({ key: crypto.randomUUID(), track }));
+  return tracks.map((track) => ({ key: randomId(), track }));
 }
 
 function shuffled<T>(values: T[], random: Random): T[] {
