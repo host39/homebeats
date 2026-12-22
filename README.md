@@ -118,6 +118,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Assistants (MCP)**: [docs/mcp.md](./docs/mcp.md) (connecting an assistant, tools)
 - **Imports**: [docs/adr/012-imports.md](./docs/adr/012-imports.md) (yt-dlp, off until set up)
 - **Sharing**: [docs/adr/013-sharing.md](./docs/adr/013-sharing.md) (links for people without an account)
+- **Web app**: [docs/adr/014-web-app.md](./docs/adr/014-web-app.md) (how it is served, and what stays on the device)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS
