@@ -27,7 +27,7 @@ homebeats-security = { path = "packages/security" }
 # External crates
 async-trait = "0.1.89"
 axum = "0.8.9"
-base64 = "0.22.1"
+base64 = "0.23.1"
 chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 getrandom = "0.4.3"
@@ -39,8 +39,8 @@ hyper-util = "0.1.21"
 # Smaller copies of covers.
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 # Time. `jiff-sqlx` maps it to `timestamptz`, which sqlx has no feature for.
-jiff = { version = "0.2.46", default-features = false, features = ["std"] }
-jiff-sqlx = { version = "0.2.2", default-features = false, features = ["postgres"] }
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+jiff-sqlx = { version = "1.0.0", default-features = false, features = ["postgres"] }
 lofty = "0.26.0"
 # Lookups in MusicBrainz and LRCLIB. TLS is the provider and the bundled roots rsauth already uses:
 # the container image has no system roots.
