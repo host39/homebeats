@@ -19,7 +19,7 @@ RSAuth has a key vault for data that a server keeps and cannot read, with one re
 - **Many plays to a chapter**: one record holds about 300 plays and always has the same size. A database dump shows neither how many plays an account has nor when they were added: a chapter has a random id and a random version, and no time.
 - **Devices send every 15 minutes**, when the history opens, and before signing out, so that the time of an upload says little about one play.
 - **The server checks three things** without reading: the chapter is sealed with the account's current key, it replaces the version that the device had read, and it stays within a size and a number of chapters. A device that was too late reads the chapter again and adds its plays then.
-- **Ways to unlock**: a recovery key always, and the sign-in password, a passphrase, or security keys as the person likes. The key stays in memory, so a page that was loaded again asks for one of them. Locked devices send nothing, keep new plays, and play music as before.
+- **Ways to unlock**: a recovery key always, and the sign-in password, a passphrase, or security keys as the person likes. In a browser the key stays in memory, so a page that was loaded again asks for one of them. The desktop and Android apps keep it in the system's secret store until the person signs out, and ask at each start where the system has none. Locked devices send nothing, keep new plays, and play music as before.
 - **Turning encryption off** moves the history to the device that does it, deletes it from the server, and ends the vault last. Other devices lose their copy.
 - **A replaced key** encrypts every chapter again. Any unlocked device goes on when that was interrupted.
 - **No cryptography is written here.** `packages/vault` builds RSAuth's module for the browser, and the page loads it only for accounts with encryption.
@@ -46,6 +46,7 @@ Encrypting these on the server as well would not help: the key would be next to 
 
 - Losing every way to unlock loses the history. Deleting it still works without the key.
 - Plays on this device that wait to be sent, and the whole history while encryption is off, are readable for whoever uses the same browser profile. They stay there after signing out, because there may be no other copy.
+- The secret store protects the key on a computer that is off or locked. On most desktops, other programs of the signed-in person can ask for it.
 - Subsonic players cannot encrypt, so what they play is missing. Assistants cannot see the history.
 - A server that was taken over could send a page that takes the key when a person unlocks. The native apps bring their own page.
 - The server could hold back a chapter or answer with an older one. It cannot change one, or move it to another place, unnoticed.

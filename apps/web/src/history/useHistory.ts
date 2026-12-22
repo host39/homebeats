@@ -1,6 +1,8 @@
 import type { UserResponse } from "@rsauth/contracts";
+import { deviceKeys } from "@web/api/device";
 import { signOut } from "@web/auth/account";
 import { subscribeExportKeys } from "@web/auth/exportKeys";
+import { DEVICE_URL } from "@web/config";
 import { createHistory, type History, type HistoryState, NO_HISTORY } from "@web/history/history";
 import { memoryPlays, storedPlays } from "@web/history/local";
 import { log } from "@web/logging";
@@ -44,7 +46,12 @@ export function syncHistory(): void {
 export function useHistoryKeeper({ id, username }: UserResponse): void {
   useEffect(() => {
     const local = "indexedDB" in globalThis ? storedPlays(id) : memoryPlays();
-    const history = createHistory({ id, username }, local, announce);
+    const history = createHistory(
+      { id, username },
+      local,
+      announce,
+      DEVICE_URL ? deviceKeys : undefined
+    );
     open = history;
     history.start().catch(() => log("warn", "web.history.open.failed"));
     syncHistory();

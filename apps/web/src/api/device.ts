@@ -3,12 +3,14 @@
 import {
   type Downloads,
   detailsResponseSchema,
+  deviceKeyResponseSchema,
   deviceResponseSchema,
   savedFileResponseSchema,
 } from "@homebeats/contracts";
-import { apiFetch, type RequestOptions, withQuery } from "@web/api/client";
+import { apiFetch, type RequestOptions, send, withQuery } from "@web/api/client";
 
 const device = detailsResponseSchema(deviceResponseSchema);
+const deviceKey = detailsResponseSchema(deviceKeyResponseSchema);
 const saved = detailsResponseSchema(savedFileResponseSchema);
 
 async function call(path: string, options?: RequestOptions) {
@@ -30,6 +32,13 @@ export const chooseDownloads = (downloads: Downloads) =>
 export const chooseFolder = () => call("/device/folder", { method: "POST" });
 
 export const syncNow = () => call("/device/sync", { method: "POST" });
+
+/** The secret store of the system. It forgets the key when the person signs out. */
+export const deviceKeys = {
+  read: async () => (await apiFetch("/device/key", deviceKey)).data.key,
+  write: (key: string) => send("/device/key", { method: "PUT", json: { key } }),
+  remove: () => send("/device/key", { method: "DELETE" }),
+};
 
 /** Saves a file for other programs and answers where it is. */
 export async function saveOnDevice(name: string, body: Blob) {

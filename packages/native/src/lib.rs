@@ -1,6 +1,7 @@
 //! What the Tauri apps share. Each app is one window with the web app in it, which talks to
 //! `homebeats-device` in the same process and to nothing else. See `docs/adr/015-native-apps.md`.
 
+mod keys;
 mod navigation;
 
 use homebeats_device::DeviceOptions;
@@ -8,6 +9,8 @@ use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindo
 use tracing_subscriber::EnvFilter;
 
 pub const MAIN: &str = "main";
+
+pub use crate::keys::SystemKeys;
 
 /// Logs to stderr, filtered by `RUST_LOG`.
 pub fn log() {

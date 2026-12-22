@@ -23,7 +23,10 @@ const USE: Record<Secret, string> = {
   recovery_key: "Use My Recovery Key",
 };
 
-/** Opens an encrypted history on this device, until the page closes or the person signs out. */
+/**
+ * Opens an encrypted history on this device: in a browser until the page closes, in a native app
+ * until the person signs out.
+ */
 export const Unlock: FC = () => {
   const user = useUser();
   const { slots, waiting } = useHistoryState();
@@ -119,7 +122,7 @@ export const Unproven: FC = () => {
       <Button
         variant="primary"
         disabled={busy}
-        onClick={() => void run(() => secure(async () => vault.forget()))}
+        onClick={() => void run(() => secure(vault.forget))}
       >
         Continue Without Encryption
       </Button>

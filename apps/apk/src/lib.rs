@@ -3,6 +3,7 @@
 
 use std::env;
 use std::error::Error;
+use std::sync::Arc;
 
 use homebeats_device::DeviceOptions;
 use tauri::{App, Manager};
@@ -30,6 +31,7 @@ fn open(app: &mut App) -> Result<(), Box<dyn Error>> {
         state: app.path().app_data_dir()?.join("device"),
         folder: place(MUSIC)?.into(),
         downloads: place(DOWNLOADS)?.into(),
+        keys: Arc::new(homebeats_native::SystemKeys::start()),
         origins: homebeats_native::origins(app),
         choose_folder: None,
     };

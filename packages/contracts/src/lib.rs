@@ -20,8 +20,8 @@ pub mod playlists;
 pub mod shares;
 
 pub use crate::device::{
-    ChooseServerRequest, DeviceResponse, Downloads, SaveFileQuery, SavedFileResponse, Selection,
-    SyncResponse,
+    ChooseServerRequest, DeviceKeyResponse, DeviceResponse, Downloads, KeepDeviceKeyRequest,
+    SaveFileQuery, SavedFileResponse, Selection, SyncResponse,
 };
 pub use crate::edits::{
     ArtworkQuery, EditTracksRequest, EditedTracksResponse, FailedEditResponse,

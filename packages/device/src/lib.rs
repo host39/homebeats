@@ -7,6 +7,7 @@
 mod address;
 mod catalog;
 mod device;
+mod keys;
 mod offline;
 mod proxy;
 mod routes;
@@ -28,6 +29,8 @@ use tokio::net::TcpListener;
 
 use crate::device::Device;
 
+pub use crate::keys::KeyStore;
+
 /// Asks the person for a folder. `None` when they changed their mind.
 pub type ChooseFolder =
     Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<PathBuf>> + Send>> + Send + Sync>;
@@ -39,6 +42,8 @@ pub struct DeviceOptions {
     pub folder: PathBuf,
     /// Where files go that the person saves for other programs.
     pub downloads: PathBuf,
+    /// The secret store of the system.
+    pub keys: Arc<dyn KeyStore>,
     /// Origins of the app's page, as `tauri://localhost`.
     pub origins: Vec<String>,
     /// `None` where the app has only one place for files.
