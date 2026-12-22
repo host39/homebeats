@@ -49,9 +49,19 @@ async fn track_artwork(
     QueryParams(query): QueryParams<ArtworkQuery>,
     headers: HeaderMap,
 ) -> Result<Response, HttpError> {
+    send_artwork(&state, id, query, &headers).await
+}
+
+/// The track's cover in the size the query asks for.
+pub async fn send_artwork(
+    state: &AppState,
+    id: Uuid,
+    query: ArtworkQuery,
+    headers: &HeaderMap,
+) -> Result<Response, HttpError> {
     let size = size(query)?;
     let artwork = state.edits.artwork(id).await?;
-    send(id, artwork, size, &headers).await
+    send(id, artwork, size, headers).await
 }
 
 /// The first cover among the album's tracks.

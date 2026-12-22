@@ -112,7 +112,7 @@ async fn sign_in(
         }
         Credentials::Player { username, proof } => {
             let caller = match state.players.verify(username, &proof).await? {
-                Some(account) => state.identity.player(account).await?,
+                Some(account) => state.identity.active(account).await?,
                 None => None,
             };
             let message = "Wrong username or password. Use the player password from Homebeats.";

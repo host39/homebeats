@@ -91,7 +91,7 @@ See [local checks](CLAUDE.md#local-checks) for Postgres and Bruno integration te
 | `packages/media` | `homebeats-media` | The music folder: listing, reading and editing tags and covers, receiving uploads |
 | `packages/middleware` | `homebeats-middleware` | CORS, deadlines, error handler, request extractors, request id, request logger |
 | `packages/offline` | `homebeats-offline` | Offline music for the native apps: follows changes, keeps the chosen files |
-| `packages/security` | `homebeats-security` | Secret key, signed media tickets, sealed player passwords |
+| `packages/security` | `homebeats-security` | Secret key, signed media tickets and share links, sealed player passwords |
 | `packages/logger` | `homebeats-logger` | tracing subscriber (readable locally, JSON elsewhere) |
 | `packages/contracts` | `homebeats-contracts` + `@homebeats/contracts` | Shared DTOs: OpenAPI schemas, TypeScript bindings, Zod schemas |
 
@@ -117,6 +117,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Offline downloads**: [docs/adr/010-offline-downloads.md](./docs/adr/010-offline-downloads.md) (following changes, copies on devices)
 - **Assistants (MCP)**: [docs/mcp.md](./docs/mcp.md) (connecting an assistant, tools)
 - **Imports**: [docs/adr/012-imports.md](./docs/adr/012-imports.md) (yt-dlp, off until set up)
+- **Sharing**: [docs/adr/013-sharing.md](./docs/adr/013-sharing.md) (links for people without an account)
 - **Environment variables**: [docs/env.md](./docs/env.md)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS

@@ -105,7 +105,16 @@ async fn download(
     request: Request,
 ) -> Result<Response, HttpError> {
     let track = state.library.track(id).await?;
-    let mut response = send(&state, &track, request).await?;
+    Ok(send_download(&state, &track, request).await?)
+}
+
+/// [`send`], named for saving.
+pub async fn send_download(
+    state: &AppState,
+    track: &Track,
+    request: Request,
+) -> DomainResult<Response> {
+    let mut response = send(state, track, request).await?;
     let disposition = attachment(track.path.file_name())?;
     response
         .headers_mut()

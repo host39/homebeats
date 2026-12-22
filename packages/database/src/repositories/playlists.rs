@@ -157,6 +157,18 @@ impl PlaylistRepository for SqlxPlaylistRepository {
             .collect()
     }
 
+    async fn holds(&self, id: Uuid, track: Uuid) -> DomainResult<bool> {
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM playlist_entries \
+             WHERE playlist_id = $1 AND track_id = $2)",
+        )
+        .bind(id)
+        .bind(track)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(read_failed)
+    }
+
     async fn create(&self, owner: UserId, name: &str, tracks: &[Uuid]) -> DomainResult<Uuid> {
         let (mut transaction, revision) = begin(&self.pool).await?;
         let id = Uuid::now_v7();

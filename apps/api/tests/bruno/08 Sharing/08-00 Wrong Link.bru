@@ -1,0 +1,26 @@
+meta {
+  name: 08-00 Wrong Link
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/shared?link=wrong
+  body: none
+  auth: none
+}
+
+params:query {
+  link: wrong
+}
+
+assert {
+  res.status: eq 403
+  res.body.error: eq This link does not work any more.
+}
+
+docs {
+  **Endpoint:** `GET /api/v1/shared`
+
+  **This test verifies:** the route is open to everyone, and a wrong link opens nothing.
+}

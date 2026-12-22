@@ -13,18 +13,19 @@ use axum::Router;
 use axum::middleware::from_fn;
 use homebeats_core::{
     EditService, ImportService, LibraryRepository, LibraryService, LookupService, LyricsService,
-    MusicCatalog, MusicStore, PlayerService, PlaylistService, ScanService, SourceImporter,
-    UploadService,
+    MusicCatalog, MusicStore, PlayerService, PlaylistRepository, PlaylistService, ScanService,
+    ShareService, SourceImporter, UploadService,
 };
 use homebeats_database::DbPool;
 use homebeats_database::repositories::{
     SqlxLibraryRepository, SqlxPlayerPasswordRepository, SqlxPlaylistRepository,
+    SqlxShareRepository,
 };
 use homebeats_media::MusicFolder;
 use homebeats_middleware::{
     CorsOptions, cors, not_found, request_id, request_logger, security_headers,
 };
-use homebeats_security::{MediaTickets, PlayerPasswords};
+use homebeats_security::{MediaTickets, PlayerPasswords, ShareTokens};
 use tokio::sync::{Mutex, Semaphore};
 
 pub use crate::config::{AppConfig, AppState};
@@ -65,6 +66,7 @@ pub fn create_app(dependencies: AppDependencies) -> App {
         allowed_origins: config.cors_allowed_origins.clone(),
     };
     let library: Arc<dyn LibraryRepository> = Arc::new(SqlxLibraryRepository::new(db.clone()));
+    let playlists: Arc<dyn PlaylistRepository> = Arc::new(SqlxPlaylistRepository::new(db.clone()));
     let store: Arc<dyn MusicStore> = Arc::new(music.clone());
     let changes = Arc::new(Mutex::new(()));
     let uploads = Arc::new(UploadService::new(
@@ -93,10 +95,13 @@ pub fn create_app(dependencies: AppDependencies) -> App {
             Arc::new(SqlxPlayerPasswordRepository::new(db.clone())),
             Arc::new(PlayerPasswords::new(&config.secret_key)),
         )),
-        playlists: Arc::new(PlaylistService::new(
-            Arc::new(SqlxPlaylistRepository::new(db.clone())),
+        shares: Arc::new(ShareService::new(
+            Arc::new(SqlxShareRepository::new(db.clone())),
+            Arc::new(ShareTokens::new(&config.secret_key)),
             Arc::clone(&library),
+            Arc::clone(&playlists),
         )),
+        playlists: Arc::new(PlaylistService::new(playlists, Arc::clone(&library))),
         scans: Arc::new(ScanService::new(library, store, changes)),
         imports: Arc::new(ImportService::new(importer, Arc::clone(&uploads))),
         uploads,

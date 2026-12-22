@@ -13,6 +13,7 @@ pub trait PlaylistRepository: Send + Sync {
     async fn get(&self, owner: UserId, id: Uuid) -> DomainResult<Option<Playlist>>;
     /// In order, without tracks whose file is missing. They return with their file.
     async fn entries(&self, id: Uuid) -> DomainResult<Vec<PlaylistEntry>>;
+    async fn holds(&self, id: Uuid, track: Uuid) -> DomainResult<bool>;
     async fn create(&self, owner: UserId, name: &str, tracks: &[Uuid]) -> DomainResult<Uuid>;
     async fn rename(&self, owner: UserId, id: Uuid, name: &str) -> DomainResult<bool>;
     /// Adds the tracks at the end.

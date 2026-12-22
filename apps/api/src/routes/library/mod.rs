@@ -9,9 +9,11 @@ mod media;
 pub mod serializer;
 mod upload;
 
-pub use crate::routes::library::artwork::router as artwork_router;
+pub use crate::routes::library::artwork::{router as artwork_router, send_artwork};
 pub use crate::routes::library::browse::router;
-pub use crate::routes::library::media::{router as media_router, send, ticket_router};
+pub use crate::routes::library::media::{
+    router as media_router, send, send_download, ticket_router,
+};
 pub use crate::routes::library::upload::router as upload_router;
 
 use homebeats_core::{
@@ -53,7 +55,7 @@ pub fn track_ids(ids: &[String]) -> DomainResult<Vec<Uuid>> {
         .collect()
 }
 
-fn optional_id(field: &str, id: Option<&str>) -> DomainResult<Option<Uuid>> {
+pub fn optional_id(field: &str, id: Option<&str>) -> DomainResult<Option<Uuid>> {
     id.map(|id| {
         Uuid::parse_str(id).map_err(|_| DomainError::validation("This is no id.").with_field(field))
     })
