@@ -61,4 +61,9 @@ pub const SCHEMA_TABLES: &[TableDoc] = &[
             reason: "a password only the server can open",
         }],
     },
+    TableDoc {
+        name: "shares",
+        summary: "Links that open one track, album, or playlist without an account",
+        omitted_columns: &[],
+    },
 ];

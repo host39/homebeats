@@ -28,6 +28,9 @@ import type { ReleaseSuggestionResponse } from "@contracts/generated/ReleaseSugg
 import type { RootResponse } from "@contracts/generated/RootResponse";
 import type { ScanResponse } from "@contracts/generated/ScanResponse";
 import type { SearchResponse } from "@contracts/generated/SearchResponse";
+import type { SharedMusicResponse } from "@contracts/generated/SharedMusicResponse";
+import type { SharedTrackResponse } from "@contracts/generated/SharedTrackResponse";
+import type { ShareResponse } from "@contracts/generated/ShareResponse";
 import type { TagSuggestionResponse } from "@contracts/generated/TagSuggestionResponse";
 import type { TrackResponse } from "@contracts/generated/TrackResponse";
 import { z } from "zod";
@@ -38,6 +41,7 @@ export type { AlbumResponse } from "@contracts/generated/AlbumResponse";
 export type { ArtistResponse } from "@contracts/generated/ArtistResponse";
 export type { ChangesResponse } from "@contracts/generated/ChangesResponse";
 export type { CreatePlaylistRequest } from "@contracts/generated/CreatePlaylistRequest";
+export type { CreateShareRequest } from "@contracts/generated/CreateShareRequest";
 export type { DetailsResponse } from "@contracts/generated/DetailsResponse";
 export type { EditedTracksResponse } from "@contracts/generated/EditedTracksResponse";
 export type { EditTracksRequest } from "@contracts/generated/EditTracksRequest";
@@ -69,6 +73,10 @@ export type { RootResponse } from "@contracts/generated/RootResponse";
 export type { SaveLyricsRequest } from "@contracts/generated/SaveLyricsRequest";
 export type { ScanResponse } from "@contracts/generated/ScanResponse";
 export type { SearchResponse } from "@contracts/generated/SearchResponse";
+export type { SharedMusicResponse } from "@contracts/generated/SharedMusicResponse";
+export type { SharedTrackResponse } from "@contracts/generated/SharedTrackResponse";
+export type { ShareKind } from "@contracts/generated/ShareKind";
+export type { ShareResponse } from "@contracts/generated/ShareResponse";
 export type { StartImportRequest } from "@contracts/generated/StartImportRequest";
 export type { TagChangesRequest } from "@contracts/generated/TagChangesRequest";
 export type { TagSuggestionResponse } from "@contracts/generated/TagSuggestionResponse";
@@ -302,3 +310,31 @@ export function listResponseSchema<T extends z.ZodType>(item: T) {
 export function detailsResponseSchema<T extends z.ZodType>(data: T) {
   return z.object({ data });
 }
+
+const shareKindSchema = z.enum(["track", "album", "playlist"]);
+
+export const shareResponseSchema = z.object({
+  id: z.string(),
+  kind: shareKindSchema,
+  subjectId: z.string(),
+  name: z.string(),
+  token: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+}) satisfies z.ZodType<ShareResponse>;
+
+const sharedTrackResponseSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  artist: z.string(),
+  album: z.string(),
+  durationMs: z.number(),
+  size: z.number(),
+}) satisfies z.ZodType<SharedTrackResponse>;
+
+export const sharedMusicResponseSchema = z.object({
+  kind: shareKindSchema,
+  name: z.string(),
+  expiresAt: z.string(),
+  tracks: z.array(sharedTrackResponseSchema),
+}) satisfies z.ZodType<SharedMusicResponse>;

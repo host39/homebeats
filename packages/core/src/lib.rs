@@ -34,6 +34,9 @@ pub use crate::domains::playlists::{
     ImportedPlaylist, MAX_PLAYLIST_TRACKS, Playlist, PlaylistEntry, PlaylistRepository,
     PlaylistService,
 };
+pub use crate::domains::shares::{
+    MAX_SHARE_DAYS, NewShare, Share, ShareLinks, ShareRepository, ShareService, ShareSubject,
+};
 // Ports (interfaces implemented by adapters in other crates)
 pub use crate::ports::logger::LogLevel;
 // Shared errors and types

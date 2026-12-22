@@ -15,6 +15,7 @@ pub mod imports;
 pub mod library;
 pub mod players;
 pub mod playlists;
+pub mod shares;
 
 pub use crate::edits::{
     ArtworkQuery, EditTracksRequest, EditedTracksResponse, FailedEditResponse,
@@ -36,4 +37,7 @@ pub use crate::players::{NewPlayerPasswordResponse, PlayerPasswordResponse};
 pub use crate::playlists::{
     AddPlaylistTracksRequest, CreatePlaylistRequest, ImportPlaylistQuery, ImportedPlaylistResponse,
     MovePlaylistEntryRequest, PlaylistEntryResponse, PlaylistResponse, RenamePlaylistRequest,
+};
+pub use crate::shares::{
+    CreateShareRequest, ShareKind, ShareResponse, SharedMusicResponse, SharedTrackResponse,
 };

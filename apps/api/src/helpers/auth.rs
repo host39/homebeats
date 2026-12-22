@@ -114,8 +114,9 @@ impl Identity {
         Ok(user.username.to_string())
     }
 
-    /// The caller behind a player's password, while the account is active.
-    pub async fn player(&self, account: UserId) -> DomainResult<Option<Caller>> {
+    /// The caller for something an account made earlier, such as a player's password or a link,
+    /// while the account is active.
+    pub async fn active(&self, account: UserId) -> DomainResult<Option<Caller>> {
         known(self.holder(account).await)
     }
 

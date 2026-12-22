@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use homebeats_core::{
     EditService, ImportService, LibraryService, LookupService, LyricsService, PlayerService,
-    PlaylistService, ScanService, UploadService,
+    PlaylistService, ScanService, ShareService, UploadService,
 };
 use homebeats_database::DbPool;
 use homebeats_media::MusicFolder;
@@ -26,6 +26,7 @@ pub struct AppState {
     pub players: Arc<PlayerService>,
     pub playlists: Arc<PlaylistService>,
     pub scans: Arc<ScanService>,
+    pub shares: Arc<ShareService>,
     pub uploads: Arc<UploadService>,
     /// Bounds how many uploads are received at once.
     pub upload_slots: Arc<Semaphore>,

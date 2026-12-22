@@ -8,6 +8,7 @@ pub mod library;
 pub mod mcp;
 pub mod players;
 pub mod playlists;
+pub mod shares;
 pub mod subsonic;
 
 use axum::middleware::{from_fn, from_fn_with_state};
@@ -34,6 +35,7 @@ use crate::helpers::auth::{Identity, guard, media_guard};
         (name = "lookups", description = "Suggestions from public music databases"),
         (name = "imports", description = "Imports from websites"),
         (name = "players", description = "Passwords for players that speak the Subsonic protocol"),
+        (name = "shares", description = "Links that open music without an account"),
         (name = "media", description = "Audio files, covers, and the tickets that open them")
     ),
     components(schemas(ErrorResponse))
@@ -47,6 +49,7 @@ pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppS
         .merge(imports::router())
         .merge(players::router())
         .merge(playlists::router())
+        .merge(shares::router())
         .route_layer(from_fn_with_state(identity.clone(), guard));
     let media = library::media_router()
         .merge(library::artwork_router())
@@ -61,7 +64,10 @@ pub fn router(identity: &Identity, tickets: &MediaTickets) -> OpenApiRouter<AppS
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .merge(health::router())
         .nest("/api", identity.router())
-        .nest("/api/v1", signed_in.merge(media))
+        .nest(
+            "/api/v1",
+            signed_in.merge(media).merge(shares::public_router()),
+        )
         .nest("/rest", subsonic::router())
         .merge(mcp::router(identity))
         .layer(from_fn(deadline))
