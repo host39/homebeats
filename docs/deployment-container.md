@@ -28,6 +28,19 @@ Run the probe once the server logs `api.server.listening`. Terminate TLS at the 
 
 The server closes a connection that has not sent its request headers within 10 seconds, holds at most 1,024 connections at once (more wait to be accepted), and answers `408` with `REQUEST_TIMEOUT` when a request, including reading its body, takes longer than 30 seconds (`Limits` in `apps/api/src/helpers/serve.rs`, `REQUEST_TIMEOUT` in `packages/middleware/src/deadline.rs`). Uploads have no such limit: they end when the client sends nothing for 30 seconds or exceeds `MAX_UPLOAD_MB`. Let the proxy accept bodies of that size and pass them on without buffering, keep its own timeouts no shorter, and list its address in `AUTH_TRUSTED_PROXIES`.
 
+The server's log names routes, such as `/api/v1/tracks/{id}/stream`, and never says which track was played. The proxy sees the full addresses, so turn its access log off or cut them, for example in nginx:
+
+```nginx
+map $uri $logged_uri {
+  ~^/api/v1/(shared/)?tracks/ /api/v1/tracks;
+  default                     $uri;
+}
+log_format homebeats '$remote_addr [$time_local] $request_method $logged_uri $status';
+access_log /var/log/nginx/homebeats.log homebeats;
+```
+
+`$uri` has no query, which matters too: tickets, links, and the credentials of Subsonic players travel in it.
+
 ## Imports From Websites
 
 [Imports](./adr/012-imports.md) need yt-dlp, FFmpeg, and for some sites a JavaScript runtime, none of which are in the image. To turn imports on, put the server into an image that has them, for example:
