@@ -30,7 +30,7 @@ classify() (
       rustfmt.toml) rust=true ;;
       packages/contracts/*) rust=true web=true ;;
       # The native workflow checks these.
-      apps/dap/*|packages/native/*|native.mk|scripts/smoke-desktop.sh|.github/workflows/native.yml) ;;
+      apps/apk/*|apps/dap/*|packages/native/*|native.mk|scripts/smoke-desktop.sh|.github/workflows/native.yml) ;;
       *) return 1 ;;
     esac
   done < "$paths"

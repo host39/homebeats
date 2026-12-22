@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchTrack } from "@web/api/library";
 import { Dialog } from "@web/components/Dialog/Dialog";
 import { AddMusic } from "@web/components/Library/AddMusic";
-import { closeDialog, useOpenDialog } from "@web/components/Shell/dialogs";
+import { closeDialog, useOpenDialog } from "@web/components/Shell/openDialogs";
 import { ShortcutsDialog } from "@web/components/Shell/ShortcutsDialog";
 import { Loaded } from "@web/components/Suspense/Loaded";
 import { AddToPlaylist } from "@web/components/Tracks/AddToPlaylist";

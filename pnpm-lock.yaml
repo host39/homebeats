@@ -51,6 +51,12 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  apps/apk:
+    devDependencies:
+      '@tauri-apps/cli':
+        specifier: ^2.13.1
+        version: 2.13.1
+
   apps/dap:
     devDependencies:
       '@tauri-apps/cli':

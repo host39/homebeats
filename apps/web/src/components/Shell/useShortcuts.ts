@@ -1,4 +1,4 @@
-import { closeDialog, openDialog } from "@web/components/Shell/dialogs";
+import { closeDialog, openDialog } from "@web/components/Shell/openDialogs";
 import { useFavourite } from "@web/hooks/useFavourite";
 import { seekBy, skipNext, skipPrevious, togglePlay, usePlayer } from "@web/player/player";
 import { current } from "@web/player/queue";

@@ -5,6 +5,7 @@ import type { TrackResponse } from "@homebeats/contracts";
 import { getToken, subscribeToken } from "@web/auth/token";
 import { log } from "@web/logging";
 import { applyEqualizer, BANDS, type Equalizer, FLAT, wakeEqualizer } from "@web/player/equalizer";
+import { listenToControls, type Playback, showPlayback } from "@web/player/playback";
 import {
   append,
   current,
@@ -110,6 +111,7 @@ let load = 0;
 /** The queue key that already got a second try with a new ticket. */
 let retried: string | undefined;
 let savedAt = 0;
+let shown: Playback | undefined;
 const listeners = new Set<() => void>();
 
 function save(): void {
@@ -124,6 +126,7 @@ function update(changes: Partial<PlayerState>): void {
   // The position changes several times a second.
   const small = Object.keys(changes).every((key) => key === "position");
   if (!small || Date.now() - savedAt > SAVE_EVERY_MS) save();
+  if ("queue" in changes || "playing" in changes || "duration" in changes) announce();
   for (const listener of listeners) listener();
 }
 
@@ -136,6 +139,22 @@ export function usePlayer<T>(select: (state: PlayerState) => T): T {
     () => select(state)
   );
 }
+
+/** Tells the system what plays, for its own controls. */
+function announce(): void {
+  if (!audio) return;
+  void getTicket().then((ticket) => {
+    const { playing, position, duration } = state;
+    const track = current(state.queue)?.track;
+    if (track)
+      shown = { track, artwork: artworkUrl(track.id, ticket), playing, position, duration };
+    else if (shown) shown = { ...shown, playing: false };
+    if (shown) showPlayback(shown);
+  }, noCover);
+}
+
+/** Without a ticket the music does not load either, and `play` says so. */
+function noCover(): void {}
 
 function element(): HTMLAudioElement {
   if (audio) return audio;
@@ -155,6 +174,13 @@ function element(): HTMLAudioElement {
   created.addEventListener("ended", () => advance(true));
   created.addEventListener("error", () => void recover());
   audio = created;
+  listenToControls({
+    play: () => state.playing || togglePlay(),
+    pause: () => state.playing && togglePlay(),
+    next: skipNext,
+    previous: skipPrevious,
+    seek,
+  });
   if (state.equalizer.on) applyEqualizer(created, state.equalizer);
   return created;
 }
@@ -181,7 +207,6 @@ async function play(position = 0): Promise<void> {
     return;
   }
   update({ position, duration: item.track.durationMs / 1000, problem: null, playing: true });
-  describeMedia(item.track);
   try {
     const ticket = await getTicket();
     if (mine !== load) return;
@@ -277,6 +302,7 @@ export function seek(seconds: number): void {
   const position = Math.min(Math.max(seconds, 0), state.duration);
   if (loaded === current(state.queue)?.key) element().currentTime = position;
   update({ position });
+  announce();
 }
 
 export function seekBy(seconds: number): void {
@@ -371,34 +397,6 @@ export function closeQueue(): void {
   const next = left[Math.max(at - 1, 0)];
   if (next) open(left, next);
   else clearQueue();
-}
-
-/** Without a ticket the music does not load either, and `play` says so. */
-function noCover(): void {}
-
-/** Media keys, headsets, and the lock screen. */
-function describeMedia(track: PlayerTrack): void {
-  if (!("mediaSession" in navigator)) return;
-  const { id, title, artist, album } = track;
-  navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album });
-  void getTicket().then((ticket) => {
-    if (current(state.queue)?.track.id !== id) return;
-    const src = new URL(artworkUrl(id, ticket), window.location.href).href;
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title,
-      artist,
-      album,
-      artwork: [{ src }],
-    });
-  }, noCover);
-  const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
-    ["play", togglePlay],
-    ["pause", togglePlay],
-    ["nexttrack", skipNext],
-    ["previoustrack", skipPrevious],
-    ["seekto", (details) => seek(details.seekTime ?? 0)],
-  ];
-  for (const [action, handler] of actions) navigator.mediaSession.setActionHandler(action, handler);
 }
 
 // The music and the queue belong to the account that signed out.

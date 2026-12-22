@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Button from "@web/components/Button/Button";
 import { FileButton } from "@web/components/Form/FileButton";
-import { openDialog } from "@web/components/Shell/dialogs";
+import { openDialog } from "@web/components/Shell/openDialogs";
 import { plural } from "@web/format";
 import { needsTags } from "@web/library/tags";
 import { clearUploads, type Upload, upload, useUploads } from "@web/library/uploads";

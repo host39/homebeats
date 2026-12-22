@@ -18,7 +18,7 @@
   },
   "overrides": [
     {
-      "includes": ["scripts/**"],
+      "includes": ["scripts/**", "apps/apk/test/**"],
       "linter": {
         "rules": {
           "suspicious": {

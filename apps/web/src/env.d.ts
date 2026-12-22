@@ -7,4 +7,6 @@ declare module "*.svg" {
 
 interface Window {
   homebeatsDevice?: string;
+  /** Set by the Android app (`MainActivity.kt`). */
+  homebeatsPlayback?: { show: (playback: string) => void };
 }

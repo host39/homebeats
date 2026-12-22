@@ -1,6 +1,6 @@
 import { fetchTracks, WHOLE } from "@web/api/library";
 import Button from "@web/components/Button/Button";
-import { openDialog } from "@web/components/Shell/dialogs";
+import { openDialog } from "@web/components/Shell/openDialogs";
 import { useMutate } from "@web/hooks/useMutate";
 import { playTracks } from "@web/player/player";
 import type { FC } from "react";

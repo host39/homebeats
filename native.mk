@@ -1,5 +1,5 @@
 # The Tauri apps are a Cargo workspace of their own (`packages/native/README.md`).
-.PHONY: desktop native-check dev-desktop
+.PHONY: desktop apk native-check dev-desktop
 
 NATIVE := packages/native
 
@@ -14,3 +14,6 @@ native-check:
 
 dev-desktop:
 	pnpm --filter @homebeats/dap tauri dev
+
+apk:
+	pnpm --filter @homebeats/apk tauri android build --debug --apk --target aarch64

@@ -19,7 +19,7 @@ Start with the [DotMCP development working agreement](https://github.com/atb00ke
 | Imports | [ADR-012](docs/adr/012-imports.md): jobs in `packages/core`, yt-dlp in `packages/importer` |
 | Sharing | [ADR-013](docs/adr/013-sharing.md): links signed by `packages/security`, opened without sign-in in `apps/api/src/routes/shares.rs` |
 | Web app | [ADR-014](docs/adr/014-web-app.md): served by the API from `WEB_DIR` (`apps/api/src/routes/web.rs`), the player in `apps/web/src/player` |
-| Native apps | [ADR-015](docs/adr/015-native-apps.md): `packages/device` answers the page on the device, `apps/dap` is the desktop app, `make native-check` checks them |
+| Native apps | [ADR-015](docs/adr/015-native-apps.md): `packages/device` answers the page on the device, `apps/dap` is the desktop app, `apps/apk` the Android app, `make native-check` checks them |
 | Database and runtime | [SQLx migrations](.claude/rules/migrations.md), [container deployment](docs/deployment-container.md) and [environment variables](docs/env.md) |
 | Logs and errors | [Structured logging](.claude/rules/structured-logging.md) and [error messages](.claude/skills/dotted-error-messages/SKILL.md) |
 | Web and assets | [Page titles](.claude/rules/document-titles.md), [shared styles](.claude/rules/shared-css-styles.md), [illustrations](.claude/skills/undraw-illustrations/SKILL.md) and [brand assets](.claude/skills/brand-kit/SKILL.md) |

@@ -1,7 +1,7 @@
 import { Slider } from "@web/components/Form/Slider";
 import { Popover } from "@web/components/Menu/Popover";
 import { EqualizerView } from "@web/components/Player/EqualizerView";
-import { openDialog } from "@web/components/Shell/dialogs";
+import { openDialog } from "@web/components/Shell/openDialogs";
 import { clock } from "@web/format";
 import { useFavourite } from "@web/hooks/useFavourite";
 import {

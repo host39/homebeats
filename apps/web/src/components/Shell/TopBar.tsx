@@ -2,7 +2,7 @@ import icon from "@web/assets/images/icon.svg";
 import { signOut } from "@web/auth/account";
 import { useUser } from "@web/auth/session";
 import { Menu } from "@web/components/Menu/Menu";
-import { openDialog } from "@web/components/Shell/dialogs";
+import { openDialog } from "@web/components/Shell/openDialogs";
 import { SearchBox } from "@web/components/Shell/SearchBox";
 import { TAB_PLACES } from "@web/components/Shell/tabs";
 import { useServer } from "@web/hooks/useDevice";
