@@ -17,16 +17,19 @@ const CREATED = "2026-01-01T00:00:00Z";
 const adb = (...args) => execFileSync("adb", args, { encoding: "utf8" });
 const shell = (command) => adb("shell", command);
 
-async function until(what, check) {
+async function until(what, check, explain = () => "") {
   for (let second = 0; second < WAIT_SECONDS; second++) {
-    const result = await check();
+    // The page or the app may not be there yet.
+    const result = await Promise.resolve()
+      .then(check)
+      .catch(() => undefined);
     if (result) {
       console.log(`ok: ${what}`);
       return result;
     }
     await sleep(1000);
   }
-  throw new Error(`Timed out: ${what}`);
+  throw new Error(`Timed out: ${what}. ${await explain()}`);
 }
 
 /** A quiet tone, so that the player has something to play. */
@@ -114,32 +117,22 @@ function serve() {
 
 /** Runs scripts in the app's page. */
 async function openPage() {
-  const pid = await until("the app runs", () => {
-    try {
-      return shell(`pidof ${APP}`).trim();
-    } catch {
-      return "";
-    }
-  });
+  const pid = await until("the app runs", () => shell(`pidof ${APP}`).trim());
   adb("forward", `tcp:${DEVTOOLS_PORT}`, `localabstract:webview_devtools_remote_${pid}`);
   const target = await until("the page opens", async () => {
-    try {
-      const list = await fetch(`http://localhost:${DEVTOOLS_PORT}/json`);
-      return (await list.json()).find((page) => page.url.startsWith("http://tauri.localhost"));
-    } catch {
-      return undefined;
-    }
+    const list = await fetch(`http://localhost:${DEVTOOLS_PORT}/json`);
+    return (await list.json()).find((page) => page.url.startsWith("http://tauri.localhost"));
   });
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve) => socket.addEventListener("open", resolve, { once: true }));
   let calls = 0;
   const waiting = new Map();
   socket.addEventListener("message", ({ data }) => {
-    const { id, result } = JSON.parse(data);
-    waiting.get(id)?.(result);
+    const { id, result, error } = JSON.parse(data);
+    waiting.get(id)?.({ exceptionDetails: error, ...result });
     waiting.delete(id);
   });
-  return (expression) => {
+  const run = (expression) => {
     calls += 1;
     const id = calls;
     const params = { expression, awaitPromise: true, returnByValue: true, userGesture: true };
@@ -151,6 +144,10 @@ async function openPage() {
       });
     });
   };
+  await until("the page has loaded", () =>
+    run(`document.readyState === "complete" && document.querySelector("button") !== null`)
+  );
+  return run;
 }
 
 const press = (label) =>
@@ -187,16 +184,22 @@ adb("reverse", `tcp:${SERVER_PORT}`, `tcp:${SERVER_PORT}`);
 shell(`am start -W -n ${APP}/.MainActivity`);
 let run = await openPage();
 
-const device = `window.homebeatsDevice`;
-const choice = JSON.stringify({ address: `http://localhost:${SERVER_PORT}` });
-await run(`fetch(${device} + "/device/server", {
-  method: "PUT", headers: { "content-type": "application/json" }, body: '${choice}',
-}).then((answer) => answer.text())`);
-await run(`localStorage.setItem("homebeats.token", "test"); location.href = "/songs"`);
-await sleep(3000);
-await until("the songs are on the phone", () =>
-  run(`fetch(${device} + "/device").then((answer) => answer.json())
-    .then(({ data }) => data.sync.ready === 2 && !data.sync.running)`)
+const device = (path, options = {}) =>
+  run(`fetch(window.homebeatsDevice + "${path}", ${JSON.stringify(options)})
+    .then((answer) => answer.json())`);
+await until("it finds the server", async () => {
+  const body = JSON.stringify({ address: `http://localhost:${SERVER_PORT}` });
+  const headers = { "content-type": "application/json" };
+  return (await device("/device/server", { method: "PUT", headers, body })).data.server;
+});
+await run(`localStorage.setItem("homebeats.token", "test"); location.href = "/songs"; true`);
+await until(
+  "the songs are on the phone",
+  async () => {
+    const { sync } = (await device("/device")).data;
+    return sync.ready === 2 && !sync.running;
+  },
+  async () => JSON.stringify([await device("/device"), await run("document.body.innerText")])
 );
 console.log(shell(`ls -R /storage/emulated/0/Android/media/${APP}`));
 
