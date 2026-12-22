@@ -1457,6 +1457,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
+name = "homebeats-apk"
+version = "0.0.0"
+dependencies = [
+ "homebeats-device",
+ "homebeats-native",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-opener",
+ "tracing",
+]
+
+[[package]]
 name = "homebeats-contracts"
 version = "0.0.0"
 dependencies = [
