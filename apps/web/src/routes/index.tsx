@@ -11,6 +11,7 @@ import ArtistsPage from "@web/routes/artists/page";
 import EditPage from "@web/routes/edit/page";
 import EnrollPage from "@web/routes/enroll/page";
 import FoldersPage from "@web/routes/folders/page";
+import HistoryPage from "@web/routes/history/page";
 import LyricsPage from "@web/routes/lyrics/page";
 import NotFoundPage from "@web/routes/not-found/page";
 import path from "@web/routes/path";
@@ -54,6 +55,7 @@ export function AppRouter() {
             <Route path={path.lyrics(":id")} element={<LyricsPage />} />
             <Route path="/edit" element={<EditPage />} />
             <Route path={path.search} element={<SearchPage />} />
+            <Route path={path.history} element={<HistoryPage />} />
             <Route path={path.settings(":section?")} element={<SettingsPage />} />
           </Route>
         </Route>

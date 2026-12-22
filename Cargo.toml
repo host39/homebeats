@@ -50,7 +50,9 @@ reqwest = { version = "0.13.5", default-features = false, features = ["json", "q
 rustls = { version = "0.23.46", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 webpki-roots = "1.0.12"
 # Sign-in, sessions, roles, and access tokens (docs/adr/005). Pinned by commit until a release tag.
-rsauth = { git = "https://github.com/atb00ker/rsauth", rev = "2cf12dc00de6491a731037f6212d16d6ee1523e8", default-features = false }
+rsauth = { git = "https://github.com/atb00ker/rsauth", rev = "d78d451cf807796c44a1da7caabfcf9ea456835b", default-features = false }
+# The browser side of the key vault (`packages/vault`), the crate behind the npm package `@rsauth/vault`.
+rsauth-vault-wasm = { git = "https://github.com/atb00ker/rsauth", rev = "d78d451cf807796c44a1da7caabfcf9ea456835b" }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
 # Only for the sign-in of the Subsonic protocol.
@@ -72,6 +74,8 @@ utoipa-axum = "0.3.0"
 utoipa-swagger-ui = { version = "10.0.2", default-features = false, features = ["axum", "vendored"] }
 unicode-normalization = "0.1.26"
 uuid = "1.18.1"
+# Pinned for `packages/vault`: the `wasm-bindgen` CLI must have the same version (`make tools`).
+wasm-bindgen = "=0.2.130"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1,14 +1,16 @@
-.PHONY: help install update update-latest setup dev dev-api dev-web run-api migrate seed migrations contracts test audit check build clean
+.PHONY: help install update update-latest setup dev dev-api dev-web run-api migrate seed migrations contracts vault tools test audit check build clean
 
 .DEFAULT_GOAL := help
 
 API_ENV := apps/api/.env.local
 WITH_API_ENV := bash scripts/with-env.sh $(API_ENV)
 CONTRACTS_TS := packages/contracts/ts/generated
+WASM_BINDGEN = $(shell sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' Cargo.toml)
 
 help:
 	@echo "Targets:"
-	@echo "  install        Install pnpm and Cargo dependencies"
+	@echo "  tools          Install the wasm32 target and the wasm-bindgen CLI (once)"
+	@echo "  install        Install pnpm and Cargo dependencies, and build the key vault"
 	@echo "  update         Update dependencies within semver ranges"
 	@echo "  update-latest  Update pnpm dependencies to latest stable (Cargo: see README)"
 	@echo "  setup          Install, copy env, start Postgres, migrate, seed"
@@ -19,6 +21,7 @@ help:
 	@echo "  seed           Apply local SQL seed files"
 	@echo "  migrations     Scaffold a migration pair (name=<name>)"
 	@echo "  contracts      Regenerate TypeScript bindings from Rust contracts"
+	@echo "  vault          Build the key vault for the browser (packages/vault)"
 	@echo "  test           Rust and TypeScript unit tests"
 	@echo "  audit          Dependency advisories, licenses, and sources (needs cargo-deny and the network)"
 	@echo "  check          Format, lint, type-check, test, and check dependency boundaries"
@@ -34,6 +37,7 @@ help:
 install:
 	pnpm install
 	cargo fetch
+	$(MAKE) --no-print-directory vault
 
 update:
 	pnpm update
@@ -77,11 +81,18 @@ contracts:
 	rm -rf $(CONTRACTS_TS)
 	cargo test -q -p homebeats-contracts export_bindings
 
-test:
+vault:
+	bash packages/vault/scripts/build.sh
+
+tools:
+	rustup target add wasm32-unknown-unknown
+	cargo install wasm-bindgen-cli --version $(WASM_BINDGEN) --locked
+
+test: vault
 	cargo test --workspace
 	pnpm test
 
-check:
+check: vault
 	cargo fmt --all
 	pnpm check:fix:all
 	pnpm check:markdown:fix
@@ -103,6 +114,7 @@ audit:
 
 build:
 	cargo build --release -p homebeats-api -p homebeats-database
+	$(MAKE) --no-print-directory vault
 	pnpm --filter @homebeats/web build
 
 clean:

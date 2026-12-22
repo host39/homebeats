@@ -1,6 +1,20 @@
 # syntax=docker/dockerfile:1.21@sha256:27f9262d43452075f3c410287a2c43f5ef1bf7ec2bb06e8c9eeb1b8d453087bc
 # Build from the repository root. See docs/deployment-container.md.
 
+# The key vault for the web app, built from RSAuth's sources (packages/vault).
+FROM rust:1.100.1-alpine@sha256:68c96a48cf7f805dc474b7f73379b03b79753d9894bf35d2fbdfa5c59b06e8b0 AS vault
+WORKDIR /app
+COPY Cargo.toml Cargo.lock ./
+RUN apk add --no-cache bash \
+    && rustup target add wasm32-unknown-unknown \
+    && cargo install wasm-bindgen-cli --locked \
+        --version "$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' Cargo.toml)"
+COPY .cargo/config.toml .cargo/config.toml
+COPY apps/api/ apps/api/
+COPY packages/ packages/
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    bash packages/vault/scripts/build.sh
+
 FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS web
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
@@ -11,6 +25,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY apps/web/ apps/web/
 COPY packages/contracts/ts/ packages/contracts/ts/
+COPY --from=vault /app/packages/vault/pkg/ packages/vault/pkg/
 COPY scripts/compress-web.mjs scripts/
 RUN pnpm --filter @homebeats/web build && node scripts/compress-web.mjs apps/web/dist
 

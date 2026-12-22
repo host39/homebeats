@@ -25,3 +25,4 @@ To add a new ADR:
 - [013 - Sharing With Links](./013-sharing.md)
 - [014 - Web App](./014-web-app.md)
 - [015 - Native Apps](./015-native-apps.md)
+- [016 - Play History](./016-play-history.md)

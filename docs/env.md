@@ -67,6 +67,7 @@ Accounts, sessions, and roles come from rsauth ([ADR-005](./adr/005-authenticati
 | `AUTH_SETUP_TOKEN` | random, logged once at startup (`rsauth.setup.token-issued`) | Token that makes the first account the administrator, 16 or more characters |
 | `AUTH_REGISTRATION` | `off` | Registration after the first account: `off`, `pending` (an administrator approves each), or `open`. The sample sets `open` |
 | `AUTH_ACCESS_TOKENS` | `true` | Personal access tokens, which scripts and assistants sign in with |
+| `AUTH_VAULT` | `true` | Lets people encrypt their [play history](./adr/016-play-history.md) end to end. With `false` it stays on each device |
 | `AUTH_TRUSTED_PROXIES` | none | Addresses or CIDRs whose `X-Forwarded-For` is trusted. List the reverse proxy, or every client shares one address in the sign-in limits |
 | `AUTH_OIDC_ISSUER`, `AUTH_OIDC_CLIENT_ID` | none | OpenID Connect provider such as Authelia, required while `oidc` is in `AUTH_METHODS` |
 

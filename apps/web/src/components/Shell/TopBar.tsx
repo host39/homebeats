@@ -1,15 +1,15 @@
 import icon from "@web/assets/images/icon.svg";
-import { signOut } from "@web/auth/account";
 import { useUser } from "@web/auth/session";
 import { Menu } from "@web/components/Menu/Menu";
 import { openDialog } from "@web/components/Shell/openDialogs";
 import { SearchBox } from "@web/components/Shell/SearchBox";
 import { TAB_PLACES } from "@web/components/Shell/tabs";
+import { leave } from "@web/history/useHistory";
 import { useServer } from "@web/hooks/useDevice";
 import { usePreferences } from "@web/preferences";
 import path from "@web/routes/path";
 import type { FC } from "react";
-import { LuCircleHelp, LuLogOut, LuPlus, LuSearch, LuSettings } from "react-icons/lu";
+import { LuCircleHelp, LuHistory, LuLogOut, LuPlus, LuSearch, LuSettings } from "react-icons/lu";
 import { NavLink } from "react-router-dom";
 
 const TAB_CLASSES = "tab h-13 min-w-0 flex-1 px-1 lg:h-14 lg:flex-none lg:px-3";
@@ -77,6 +77,7 @@ export const TopBar: FC = () => {
           }
           items={[
             { label: "Add Music", icon: <LuPlus />, action: () => openDialog({ name: "add" }) },
+            { label: "History", icon: <LuHistory />, action: path.history },
             { label: "Settings", icon: <LuSettings />, action: path.settings("general") },
             {
               label: "Keyboard Shortcuts",
@@ -86,7 +87,7 @@ export const TopBar: FC = () => {
             {
               label: "Sign Out",
               icon: <LuLogOut />,
-              action: () => void signOut().catch(() => undefined),
+              action: () => void leave().catch(() => undefined),
             },
           ]}
         />

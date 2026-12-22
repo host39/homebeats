@@ -14,6 +14,8 @@ export type RequestOptions = {
   /** Sent as it is, in place of `json`. */
   body?: Blob | string;
   signal?: AbortSignal;
+  /** Another session than the one of this page. */
+  token?: string;
 };
 
 export class ApiError extends Error {
@@ -55,7 +57,7 @@ async function readError(response: Response): Promise<ApiError> {
 /** Sends a request and answers the raw response of a success. */
 export async function send(path: string, options: RequestOptions = {}): Promise<Response> {
   const headers = new Headers();
-  const token = getToken();
+  const token = options.token ?? getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (options.json !== undefined) headers.set("Content-Type", "application/json");
   const response = await fetch(`${API_URL}${path}`, {

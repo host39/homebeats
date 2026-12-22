@@ -139,6 +139,13 @@ export default {
       to: ["homebeats-api", "homebeats-contracts", "homebeats-database", "axum", "rsauth", "sqlx"],
     },
     {
+      name: "vault-rsauth-only",
+      severity: "error",
+      comment: "packages/vault only builds RSAuth's key vault for the browser",
+      from: "homebeats-vault",
+      to: ["homebeats-api", "homebeats-core", "homebeats-database", "homebeats-security", "rsauth"],
+    },
+    {
       name: "logger-no-database",
       severity: "error",
       comment: "packages/logger must not depend on packages/database",

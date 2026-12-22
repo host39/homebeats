@@ -9,6 +9,7 @@ import { SessionsPanel } from "@web/components/Account/SessionsPanel";
 import { SharesPanel } from "@web/components/Account/SharesPanel";
 import { TokensPanel } from "@web/components/Account/TokensPanel";
 import { DownloadsPanel } from "@web/components/Device/DownloadsPanel";
+import { HistoryPanel } from "@web/components/History/HistoryPanel";
 import { PageTitle } from "@web/components/Layout/PageTitle";
 import { DEVICE_URL } from "@web/config";
 import path from "@web/routes/path";
@@ -33,6 +34,7 @@ const SECTIONS: Section[] = [
       </>
     ),
   },
+  { name: "history", label: "History", content: () => <HistoryPanel /> },
   { name: "links", label: "Shared Links", content: () => <SharesPanel /> },
   { name: "assistants", label: "Assistants", content: () => <TokensPanel /> },
   { name: "account", label: "Account", content: (user) => <AccountPanel user={user} /> },

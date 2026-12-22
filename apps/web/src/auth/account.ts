@@ -21,6 +21,7 @@ import {
 } from "@rsauth/contracts";
 import * as opaque from "@serenity-kit/opaque";
 import { apiFetch, send } from "@web/api/client";
+import { keepExportKey } from "@web/auth/exportKeys";
 import { setToken } from "@web/auth/token";
 import { log } from "@web/logging";
 
@@ -44,8 +45,13 @@ function checkPassword(password: string): void {
   if (!checked.success) throw new Error(checked.error.issues[0]?.message ?? "Choose another one.");
 }
 
-/** Signs in, or answers with the challenge of the second step. */
-export async function signIn(username: string, password: string): Promise<Challenge | null> {
+type Login = { exportKey: string } & (
+  | { challenge: string }
+  | { challenge?: undefined; token: string; rekey: string | null | undefined }
+);
+
+/** Proves the password, which starts a session or leads to the challenge of the second step. */
+async function logIn(username: string, password: string): Promise<Login> {
   await opaque.ready;
   const { clientLoginState, startLoginRequest } = opaque.client.startLogin({ password });
   const started = await apiFetch(
@@ -60,27 +66,80 @@ export async function signIn(username: string, password: string): Promise<Challe
     route(authRoutes.opaqueLoginFinish),
     post({ login: started.data.login, credentialFinalization: login.finishLoginRequest })
   );
+  const { exportKey } = login;
   const body: unknown = await response.json();
   if (response.status === 202) {
     const { data } = mfaChallengeBodySchema.parse(body);
     if (data.status !== "mfa_required") {
       throw new Error("This account must set up two-factor sign-in, which this app cannot do yet.");
     }
-    return { challenge: data.challenge };
+    return { exportKey, challenge: data.challenge };
   }
   const { data } = signInBodySchema.parse(body);
-  setToken(data.token);
+  return { exportKey, token: data.token, rekey: data.rekey };
+}
+
+/** Signs in, or answers with the challenge of the second step. */
+export async function signIn(username: string, password: string): Promise<Challenge | null> {
+  const login = await logIn(username, password);
+  keepExportKey(login.exportKey);
+  if (login.challenge !== undefined) return { challenge: login.challenge };
+  setToken(login.token);
   // The server's sign-in secret was replaced: the same password is registered again under the
   // new one. Signing in worked either way.
-  if (data.rekey) {
-    await rekey(data.rekey, password).catch(() => log("warn", "web.auth.rekey.failed"));
+  if (login.rekey) {
+    await rekey(login.rekey, password).catch(() => log("warn", "web.auth.rekey.failed"));
   }
   return null;
 }
 
-export async function verifyCode(challenge: string, code: string): Promise<void> {
+async function answerChallenge(challenge: string, code: string): Promise<string> {
   const options = post({ challenge, code });
-  setToken((await apiFetch(route(authRoutes.mfaVerify), signInBodySchema, options)).data.token);
+  return (await apiFetch(route(authRoutes.mfaVerify), signInBodySchema, options)).data.token;
+}
+
+export async function verifyCode(challenge: string, code: string): Promise<void> {
+  setToken(await answerChallenge(challenge, code));
+}
+
+/** Ends a session made here. `logout` would also sign out the native app that passes it on. */
+async function end(token: string): Promise<void> {
+  const options = { token };
+  const made = await apiFetch(route(authRoutes.sessions), sessionListBodySchema, options);
+  const session = made.items.find(({ current }) => current);
+  if (session) await endSession(session.id);
+}
+
+/** Checks the password of the signed-in person and keeps what it unlocks. */
+export async function confirmPassword(username: string, password: string): Promise<void> {
+  // The server counts a sign-in that is not finished as a failed one, so this finishes it.
+  const login = await logIn(username, password);
+  keepExportKey(login.exportKey);
+  if (login.challenge === undefined) await end(login.token);
+}
+
+/** The account has two-factor sign-in, and the code is missing. */
+export class CodeNeeded extends Error {
+  constructor() {
+    super("Enter the code from your authenticator app, or a recovery code.");
+  }
+}
+
+/** Does `work` with a sign-in made for it, for what the server only allows right after one. */
+export async function withNewSignIn<T>(
+  { username, password, code }: { username: string; password: string; code: string },
+  work: (token: string) => Promise<T>
+): Promise<T> {
+  const login = await logIn(username, password);
+  keepExportKey(login.exportKey);
+  if (login.challenge !== undefined && !code) throw new CodeNeeded();
+  const token =
+    login.challenge === undefined ? login.token : await answerChallenge(login.challenge, code);
+  try {
+    return await work(token);
+  } finally {
+    await end(token).catch(() => undefined);
+  }
 }
 
 async function rekey(grant: string, password: string): Promise<void> {
@@ -92,13 +151,14 @@ async function rekey(grant: string, password: string): Promise<void> {
     opaqueRegisterStartBodySchema,
     post({ rekey: grant, registrationRequest })
   );
-  const { registrationRecord } = opaque.client.finishRegistration({
+  const { registrationRecord, exportKey } = opaque.client.finishRegistration({
     clientRegistrationState,
     registrationResponse: data.registrationResponse,
     password,
   });
   const { registration } = data;
   await send(route(authRoutes.opaqueRekeyFinish), post({ registration, registrationRecord }));
+  keepExportKey(exportKey);
 }
 
 export type NewAccount = {
@@ -119,7 +179,7 @@ export async function register({ username, password, setupToken }: NewAccount): 
     opaqueRegisterStartBodySchema,
     post({ username, registrationRequest })
   );
-  const { registrationRecord } = opaque.client.finishRegistration({
+  const { registrationRecord, exportKey } = opaque.client.finishRegistration({
     clientRegistrationState,
     registrationResponse: data.registrationResponse,
     password,
@@ -135,6 +195,7 @@ export async function register({ username, password, setupToken }: NewAccount): 
     signInBodySchema,
     post(finish)
   );
+  keepExportKey(exportKey);
   setToken(signedIn.data.token);
 }
 
@@ -175,7 +236,7 @@ export async function changePassword(password: string, newPassword: string): Pro
   const loginResponse = data.credentialResponse;
   const login = opaque.client.finishLogin({ clientLoginState, loginResponse, password });
   if (!login) throw new Error("The current password is wrong.");
-  const { registrationRecord } = opaque.client.finishRegistration({
+  const { registrationRecord, exportKey } = opaque.client.finishRegistration({
     clientRegistrationState,
     registrationResponse: data.registrationResponse,
     password: newPassword,
@@ -186,6 +247,8 @@ export async function changePassword(password: string, newPassword: string): Pro
     registrationRecord,
   };
   await send(route(authRoutes.opaquePasswordFinish), post(finish));
+  keepExportKey(login.exportKey);
+  keepExportKey(exportKey);
 }
 
 export async function signOut(): Promise<void> {

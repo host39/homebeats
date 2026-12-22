@@ -40,13 +40,13 @@ jobs:
           bash scripts/test-ci-scope.sh
           bash scripts/ci-scope.sh "$EVENT" "$BASE" >> "$GITHUB_OUTPUT"
 
-  # Cheap checks on the smallest runner (1 vCPU, no Docker, no Rust), so they fail fast.
+  # Checks without a database, so they fail fast. The web app needs Rust for its key vault.
   lint:
     name: Lint and web
     needs: scope
     if: ${{ !cancelled() && (needs.scope.result != 'success' || needs.scope.outputs.web == 'true' || needs.scope.outputs.markdown == 'true') }}
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Require a successful scope check
         if: needs.scope.result != 'success'
@@ -84,9 +84,39 @@ jobs:
         if: needs.scope.outputs.markdown == 'true'
         run: pnpm check:markdown
 
+      # rustup ships with the runner, so no third-party action sets up Rust.
+      - name: Setup Rust
+        if: needs.scope.outputs.web == 'true'
+        run: rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown
+
+      - name: Cache Cargo
+        if: needs.scope.outputs.web == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: vault
+
+      - name: Read the wasm-bindgen version
+        id: bindgen
+        if: needs.scope.outputs.web == 'true'
+        run: echo "version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen CLI
+        if: needs.scope.outputs.web == 'true'
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+
+      - name: Build the key vault
+        if: needs.scope.outputs.web == 'true'
+        run: bash packages/vault/scripts/build.sh
+
       - name: Type check
         if: needs.scope.outputs.web == 'true'
         run: pnpm type-check
+
+      - name: Test web
+        if: needs.scope.outputs.web == 'true'
+        run: pnpm test
 
       - name: Build web
         if: needs.scope.outputs.web == 'true'

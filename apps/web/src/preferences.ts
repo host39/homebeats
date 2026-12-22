@@ -32,6 +32,8 @@ const schema = z.object({
   /** Keeps the screen on while lyrics show. */
   keepAwake: z.boolean(),
   showLyrics: z.boolean(),
+  /** Remembers what plays on this device. */
+  keepHistory: z.boolean(),
 });
 
 export type Preferences = z.infer<typeof schema>;
@@ -46,6 +48,7 @@ const DEFAULTS: Preferences = {
   lyricsFont: "serif",
   keepAwake: true,
   showLyrics: true,
+  keepHistory: true,
 };
 
 function restore(): Preferences {
@@ -70,6 +73,10 @@ export function setPreferences(changes: Partial<Preferences>): void {
   writeItem(STORAGE_KEY, JSON.stringify(preferences));
   applyPreferences();
   for (const listener of listeners) listener();
+}
+
+export function getPreferences(): Preferences {
+  return preferences;
 }
 
 export function usePreferences(): Preferences {

@@ -21,7 +21,7 @@ classify() (
       apps/api/Dockerfile|.dockerignore|apps/api/src/bin/*|packages/database/migrations/*|packages/database/build.rs|\
       Cargo.lock|Cargo.toml|rust-toolchain.toml|.cargo/*|apps/api/Cargo.toml|packages/*/Cargo.toml)
         rust=true image=true
-        [[ "$path" != packages/contracts/* ]] || web=true ;;
+        case "$path" in Cargo.*|packages/contracts/*|packages/vault/*) web=true ;; esac ;;
       apps/web/package.json|apps/web/rsbuild.config.ts) web=true image=true ;;
       apps/web/*) web=true ;;
       apps/api/*|packages/core/*|packages/database/*|packages/device/*|packages/importer/*|packages/logger/*|packages/lookup/*|\
@@ -29,6 +29,7 @@ classify() (
         rust=true ;;
       rustfmt.toml) rust=true ;;
       packages/contracts/*) rust=true web=true ;;
+      packages/vault/*) rust=true web=true image=true ;;
       # The native workflow checks these.
       apps/apk/*|apps/dap/*|packages/native/*|native.mk|scripts/smoke-desktop.sh|.github/workflows/native.yml) ;;
       *) return 1 ;;

@@ -12,7 +12,8 @@ use homebeats_core::DomainError;
 use homebeats_middleware::{HttpError, not_found};
 use tower_http::services::{ServeDir, ServeFile};
 
-/// `'wasm-unsafe-eval'` is for the password protocol, which is compiled to WebAssembly.
+/// `'wasm-unsafe-eval'` is for the password protocol and the key vault, which are compiled to
+/// WebAssembly.
 const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; \
 img-src 'self' blob: data:; media-src 'self' blob:; \
 connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; \

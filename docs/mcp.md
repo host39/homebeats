@@ -15,7 +15,7 @@ claude mcp add --transport http homebeats https://music.example.com/mcp --header
 
 Then ask, for example: "Make a playlist for a rainy evening, about an hour, nothing loud."
 
-The assistant's provider sees the names of the tracks it looks up.
+The assistant's provider sees the names of the tracks it looks up. An assistant cannot see your [play history](./adr/016-play-history.md), which the server cannot read either.
 
 ## Tools
 

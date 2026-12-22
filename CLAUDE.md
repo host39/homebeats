@@ -18,6 +18,7 @@ Start with the [DotMCP development working agreement](https://github.com/atb00ke
 | Assistants | [ADR-011](docs/adr/011-mcp-server.md) and [tools](docs/mcp.md): the `/mcp` adapter in `apps/api/src/routes/mcp` |
 | Imports | [ADR-012](docs/adr/012-imports.md): jobs in `packages/core`, yt-dlp in `packages/importer` |
 | Sharing | [ADR-013](docs/adr/013-sharing.md): links signed by `packages/security`, opened without sign-in in `apps/api/src/routes/shares.rs` |
+| Play history | [ADR-016](docs/adr/016-play-history.md): never readable for the server, never counted there. The client is `apps/web/src/history`, `packages/vault` builds its cryptography from RSAuth (`make vault`) |
 | Web app | [ADR-014](docs/adr/014-web-app.md): served by the API from `WEB_DIR` (`apps/api/src/routes/web.rs`), the player in `apps/web/src/player` |
 | Native apps | [ADR-015](docs/adr/015-native-apps.md): `packages/device` answers the page on the device, `apps/dap` is the desktop app, `apps/apk` the Android app, `make native-check` checks them |
 | Database and runtime | [SQLx migrations](.claude/rules/migrations.md), [container deployment](docs/deployment-container.md) and [environment variables](docs/env.md) |
@@ -29,13 +30,13 @@ The [package map](README.md#package-map) describes the checkout. Read applicable
 
 ## Local Checks
 
-Select checks using [DotMCP's verification guidance](https://github.com/atb00ker/dotmcp/blob/main/development/skills/run-checks/SKILL.md) and the repository's [CI path selection](scripts/ci-scope.sh). Run commands from the workspace root.
+Select checks using [DotMCP's verification guidance](https://github.com/atb00ker/dotmcp/blob/main/development/skills/run-checks/SKILL.md) and the repository's [CI path selection](scripts/ci-scope.sh). Run commands from the workspace root. `make tools` installs the wasm32 target and the `wasm-bindgen` CLI once.
 
 | Change | Commands |
 | --- | --- |
 | Markdown, rules or skills | `pnpm check:markdown` and `pnpm exec markdownlint ".claude/**/*.md"` for hidden instructions. Verify changed links and examples. |
 | Rust | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings`, `bash scripts/lint-rust-imports.sh`, `cargo test --workspace`, `pnpm boundaries` |
-| Web | `pnpm check:all`, `pnpm type-check`, `pnpm test`, `pnpm --filter @homebeats/web build` |
+| Web | `make vault`, `pnpm check:all`, `pnpm type-check`, `pnpm test`, `pnpm --filter @homebeats/web build` |
 | Contracts | `make contracts` regenerates `packages/contracts/ts/generated/`. Review new files, update the Zod validators and check API and web consumers. |
 | Database or API behavior | `bash scripts/with-env.sh apps/api/.env.local cargo test --workspace -- --ignored` runs PostgreSQL tests. `bash scripts/test-bruno.sh` runs API tests and can start the server. Verify that both use isolated fixtures first. |
 | Integrated workspace or dependency changes | `make check` formats files, runs lint, type checks, tests and boundaries. CI regenerates TypeScript bindings to check for drift. After a dependency change, `make audit` checks advisories, licenses and sources against [`deny.toml`](deny.toml); the Security workflow runs it too. |

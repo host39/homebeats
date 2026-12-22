@@ -23,7 +23,7 @@ Use HTTPS. Players send their credentials with every request, in the address. Ke
 | Search | `search2`, `search3` (an empty query lists everything) |
 | Playlists | `getPlaylists`, `getPlaylist`, `createPlaylist`, `updatePlaylist`, `deletePlaylist` |
 | Media | `stream` and `download` (the original file, without transcoding), `getCoverArt`, `getLyrics`, `getLyricsBySongId` |
-| Accepted without effect | `scrobble` |
+| Accepted without effect | `scrobble`: players cannot encrypt what they play, so it stays out of the [history](./adr/016-play-history.md) |
 | Always empty | Favorites, now playing, top and similar songs, artist and album notes, bookmarks, shares, podcasts, internet radio |
 
 Other calls answer with error 0 and a message. JSONP is not supported.

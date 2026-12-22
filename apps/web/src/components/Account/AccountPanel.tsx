@@ -1,11 +1,12 @@
 import type { UserResponse } from "@rsauth/contracts";
-import { changePassword, signOut } from "@web/auth/account";
+import { changePassword } from "@web/auth/account";
 import { Panel } from "@web/components/Account/Panel";
 import Button from "@web/components/Button/Button";
 import { Dialog } from "@web/components/Dialog/Dialog";
 import { Field } from "@web/components/Form/Field";
 import { Problem } from "@web/components/Form/Problem";
 import { notify } from "@web/components/Shell/Notices";
+import { leave } from "@web/history/useHistory";
 import { useAsync } from "@web/hooks/useAsync";
 import { type FC, useState } from "react";
 
@@ -15,7 +16,7 @@ export const AccountPanel: FC<{ user: UserResponse }> = ({ user }) => {
     <Panel title="Account" about={`Signed in as ${user.username}.`}>
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => setChanging(true)}>Change Password</Button>
-        <Button onClick={() => void signOut().catch(() => undefined)}>Sign Out</Button>
+        <Button onClick={() => void leave().catch(() => undefined)}>Sign Out</Button>
       </div>
       {changing && <PasswordDialog onClose={() => setChanging(false)} />}
     </Panel>

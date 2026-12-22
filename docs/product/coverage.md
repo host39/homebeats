@@ -11,6 +11,7 @@ Where each requirement in [requirements.md](./requirements.md) is tracked. "Serv
 | Playlists that sync across devices, relative-path M3U | [#7](https://github.com/host39/homebeats/issues/7) | [#10](https://github.com/host39/homebeats/issues/10) |
 | Synchronized lyrics in LRC | [#7](https://github.com/host39/homebeats/issues/7), [#8](https://github.com/host39/homebeats/issues/8) | [#10](https://github.com/host39/homebeats/issues/10) |
 | Artwork, tag editing, batch edits, lyrics and metadata lookup | [#8](https://github.com/host39/homebeats/issues/8) | [#15](https://github.com/host39/homebeats/issues/15) |
+| Play history, encrypted end to end ([ADR-016](../adr/016-play-history.md)) | [#40](https://github.com/host39/homebeats/issues/40) | [#40](https://github.com/host39/homebeats/issues/40) |
 | Compatible third-party players (Subsonic) | [#6](https://github.com/host39/homebeats/issues/6) | Not applicable |
 | Offline downloads on by default, whole library, selection or streaming only, original formats | [#11](https://github.com/host39/homebeats/issues/11) | [#11](https://github.com/host39/homebeats/issues/11) |
 | Assistant access and AI playlists | [#9](https://github.com/host39/homebeats/issues/9) | Not applicable |

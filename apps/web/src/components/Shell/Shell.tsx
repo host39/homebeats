@@ -1,9 +1,11 @@
+import { useUser } from "@web/auth/session";
 import { Connection } from "@web/components/Device/Connection";
 import { MiniPlayer } from "@web/components/Player/MiniPlayer";
 import { PlayerPanel } from "@web/components/Player/PlayerPanel";
 import { Dialogs } from "@web/components/Shell/Dialogs";
 import { TopBar } from "@web/components/Shell/TopBar";
 import { useShortcuts } from "@web/components/Shell/useShortcuts";
+import { useHistoryKeeper } from "@web/history/useHistory";
 import { useScrollMemory } from "@web/hooks/useScrollMemory";
 import { usePlayer } from "@web/player/player";
 import { current } from "@web/player/queue";
@@ -19,6 +21,7 @@ export const Shell: FC = () => {
   const trackId = usePlayer((state) => current(state.queue)?.track.id);
   useTint(trackId);
   useShortcuts();
+  useHistoryKeeper(useUser());
   // This screen is the player.
   const playing = pathname === path.playing;
   return (

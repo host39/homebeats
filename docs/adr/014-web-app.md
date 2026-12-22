@@ -10,7 +10,7 @@ People need a compact client for the whole library in any browser, on a phone as
 
 ## Decision
 
-- **The server serves the app.** `WEB_DIR` points at the built bundle, and the image has it. One address needs no CORS and no second host. Unknown paths outside `/api`, `/health`, `/mcp`, and `/rest` answer `index.html`. The content security policy allows only the server itself; `wasm-unsafe-eval` is there for the OPAQUE sign-in.
+- **The server serves the app.** `WEB_DIR` points at the built bundle, and the image has it. One address needs no CORS and no second host. Unknown paths outside `/api`, `/health`, `/mcp`, and `/rest` answer `index.html`. The content security policy allows only the server itself; `wasm-unsafe-eval` is there for the OPAQUE sign-in and the key vault ([ADR-016](./016-play-history.md)).
 - **The player lives outside React** (`apps/web/src/player`): one audio element, the queues, and the equalizer. Screens read it through `usePlayer`.
 - **Playback state stays on the device**: queues, position, volume, equalizer, and the look of the app are in `localStorage`. Queues and position go away when the person signs out.
 - **Favourites are a playlist** with the name "Favourites". They sync, export, and show in Subsonic players like any other playlist, without an API of their own.
