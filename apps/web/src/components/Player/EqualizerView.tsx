@@ -15,7 +15,8 @@ function name(frequency: number): string {
 }
 
 export const EqualizerView: FC = () => {
-  const { on, gains } = usePlayer((state) => state.equalizer);
+  const equalizer = usePlayer((state) => state.equalizer);
+  const { on, gains, boost } = equalizer;
   return (
     <>
       <label className="flex items-center justify-between text-base font-bold max-sm:text-xl">
@@ -26,7 +27,7 @@ export const EqualizerView: FC = () => {
           aria-checked={on}
           className="switch"
           checked={on}
-          onChange={(event) => setEqualizer({ on: event.currentTarget.checked, gains })}
+          onChange={(event) => setEqualizer({ ...equalizer, on: event.currentTarget.checked })}
         />
       </label>
       <div className="mt-2.5 mb-4 flex gap-1.5">
@@ -36,7 +37,7 @@ export const EqualizerView: FC = () => {
             type="button"
             className="chip"
             aria-pressed={on && values.every((value, index) => value === gains[index])}
-            onClick={() => setEqualizer({ on: true, gains: values })}
+            onClick={() => setEqualizer({ ...equalizer, on: true, gains: values })}
           >
             {preset}
           </button>
@@ -54,7 +55,9 @@ export const EqualizerView: FC = () => {
                 min={-MAX_GAIN}
                 max={MAX_GAIN}
                 step={1}
-                onChange={(value) => setEqualizer({ on: true, gains: gains.with(index, value) })}
+                onChange={(value) =>
+                  setEqualizer({ ...equalizer, on: true, gains: gains.with(index, value) })
+                }
                 className="upright h-34 max-sm:h-44"
               />
               <span className="text-muted">{name(frequency)}</span>
@@ -62,7 +65,20 @@ export const EqualizerView: FC = () => {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-muted">Applies on This Device Only</p>
+      <label
+        className={`mt-6 flex items-center justify-between text-base ${boost ? "" : "sm:hidden"}`}
+      >
+        Volume Boost
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={boost}
+          className="switch"
+          checked={boost}
+          onChange={(event) => setEqualizer({ ...equalizer, boost: event.currentTarget.checked })}
+        />
+      </label>
+      <p className="mt-3 text-xs text-muted max-sm:hidden">Applies on This Device Only</p>
     </>
   );
 };

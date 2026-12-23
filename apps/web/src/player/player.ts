@@ -1,5 +1,5 @@
-// The player: one audio element, the queue, and what the screens show. Components read it with
-// `usePlayer` and call the functions below.
+// The player: the queue, what the screens show, and two audio elements, so that the next song can
+// load while the last one ends. Components read it with `usePlayer` and call the functions below.
 
 import type { TrackResponse } from "@homebeats/contracts";
 import { getToken, subscribeToken } from "@web/auth/token";
@@ -17,6 +17,7 @@ import {
   playNext,
   previousIndex,
   type Queue,
+  type QueueItem,
   type Repeat,
   removeItem,
   shuffle,
@@ -24,6 +25,7 @@ import {
   unshuffle,
 } from "@web/player/queue";
 import { artworkUrl, forgetTicket, getTicket, streamUrl } from "@web/player/ticket";
+import { getPreferences } from "@web/preferences";
 import { randomId } from "@web/randomId";
 import { readItem, writeItem } from "@web/storage";
 import { useSyncExternalStore } from "react";
@@ -53,6 +55,14 @@ const STORAGE_KEY = "homebeats.player";
 const RESTART_AFTER_SECONDS = 4;
 /** How often the position is remembered for the next visit. */
 const SAVE_EVERY_MS = 5000;
+/** How long before its end a song lets the next one load. */
+const PREPARE_SECONDS = 20;
+/** How long before its end a song is watched by a timer, as reports of the position are too rare. */
+const WATCH_SECONDS = 0.6;
+/** What an element takes from the call to the first sound. */
+const START_MS = 5;
+/** `HTMLMediaElement.HAVE_FUTURE_DATA` */
+const CAN_START = 3;
 
 const trackSchema = z.object({
   id: z.string(),
@@ -77,7 +87,11 @@ const savedSchema = z.object({
   position: z.number(),
   volume: z.number().min(0).max(1),
   repeat: z.enum(["off", "all", "one"]),
-  equalizer: z.object({ on: z.boolean(), gains: z.array(z.number()).length(BANDS.length) }),
+  equalizer: z.object({
+    on: z.boolean(),
+    gains: z.array(z.number()).length(BANDS.length),
+    boost: z.boolean(),
+  }),
 });
 
 const INITIAL: PlayerState = {
@@ -105,7 +119,12 @@ function restore(): PlayerState {
 }
 
 let state = restore();
+/** The element that plays, and the one that loads the next song. */
 let audio: HTMLAudioElement | undefined;
+let spare: HTMLAudioElement | undefined;
+/** The queue key whose file the spare element has. */
+let prepared: string | undefined;
+let handOverTimer: ReturnType<typeof setTimeout> | undefined;
 /** The queue key whose file the audio element has. */
 let loaded: string | undefined;
 /** The queue key that the history of plays listens to. */
@@ -160,29 +179,37 @@ function announce(): void {
 /** Without a ticket the music does not load either, and `play` says so. */
 function noCover(): void {}
 
-function element(): HTMLAudioElement {
-  if (audio) return audio;
+function createElement(): HTMLAudioElement {
   const created = new Audio();
   created.preload = "auto";
   // Needed for the equalizer when the API has an address of its own.
   created.crossOrigin = "anonymous";
   created.volume = state.volume;
   created.addEventListener("timeupdate", () => {
-    if (loaded !== current(state.queue)?.key) return;
+    if (created !== audio || loaded !== current(state.queue)?.key) return;
     listen(created.currentTime);
     update({ position: created.currentTime });
+    approachEnd(created);
   });
   created.addEventListener("durationchange", () => {
-    if (Number.isFinite(created.duration)) update({ duration: created.duration });
+    if (created === audio && Number.isFinite(created.duration))
+      update({ duration: created.duration });
   });
-  created.addEventListener("play", () => update({ playing: true }));
+  created.addEventListener("play", () => created === audio && update({ playing: true }));
   created.addEventListener("pause", () => {
+    if (created !== audio) return;
     pauseListening();
     update({ playing: false });
   });
-  created.addEventListener("ended", () => advance(true));
-  created.addEventListener("error", () => void recover());
-  audio = created;
+  created.addEventListener("ended", () => created === audio && advance(true));
+  created.addEventListener("error", () => void (created === audio && recover()));
+  return created;
+}
+
+function element(): HTMLAudioElement {
+  if (audio) return audio;
+  audio = createElement();
+  spare = createElement();
   listenToControls({
     play: () => state.playing || togglePlay(),
     pause: () => state.playing && togglePlay(),
@@ -190,8 +217,65 @@ function element(): HTMLAudioElement {
     previous: skipPrevious,
     seek,
   });
-  if (state.equalizer.on) applyEqualizer(created, state.equalizer);
-  return created;
+  applyEqualizer([audio, spare], state.equalizer);
+  return audio;
+}
+
+/** Loads the next song near the end of this one, and starts it when this one is over. */
+function approachEnd(player: HTMLAudioElement): void {
+  const left = player.duration - player.currentTime;
+  if (!(left < PREPARE_SECONDS) || !getPreferences().gapless) return;
+  const next = state.queue.items[nextIndex(state.queue, state.repeat, true) ?? -1];
+  if (!next) return;
+  if (prepared !== next.key) void prepare(next);
+  if (left > WATCH_SECONDS) return;
+  clearTimeout(handOverTimer);
+  handOverTimer = setTimeout(handOver, left * 1000 - START_MS);
+}
+
+async function prepare(item: QueueItem): Promise<void> {
+  prepared = item.key;
+  // Without a ticket the end of this song brings a second try.
+  const ticket = await getTicket().catch(() => undefined);
+  if (ticket && spare && prepared === item.key) spare.src = streamUrl(item.track.id, ticket);
+}
+
+function forgetPrepared(): void {
+  clearTimeout(handOverTimer);
+  prepared = undefined;
+  if (!spare?.hasAttribute("src")) return;
+  spare.removeAttribute("src");
+  spare.load();
+}
+
+/**
+ * Lets the spare element play the next song. When it is not ready, or the queue or the position
+ * changed, nothing happens here and the end of the song goes on as usual.
+ */
+function handOver(): void {
+  const index = nextIndex(state.queue, state.repeat, true) ?? -1;
+  const item = state.queue.items[index];
+  if (!audio || !spare || !item || item.key !== prepared) return;
+  if (audio.paused || audio.duration - audio.currentTime > WATCH_SECONDS) return;
+  if (spare.readyState < CAN_START) return;
+  [audio, spare] = [spare, audio];
+  prepared = undefined;
+  retried = undefined;
+  load += 1;
+  const mine = load;
+  loaded = item.key;
+  heard = item.key;
+  startListening(item.track);
+  audio.play().catch((error: unknown) => {
+    if (mine !== load) return;
+    // Some browsers only let the element play that the person started.
+    if (error instanceof DOMException && error.name === "NotAllowedError") {
+      [audio, spare] = [spare, audio];
+      void play();
+    } else fail(error);
+  });
+  const duration = item.track.durationMs / 1000;
+  update({ queue: { ...state.queue, index }, position: 0, duration, problem: null });
 }
 
 function fail(error: unknown): void {
@@ -206,6 +290,7 @@ function fail(error: unknown): void {
 async function play(position = 0): Promise<void> {
   const item = current(state.queue);
   const player = element();
+  forgetPrepared();
   load += 1;
   const mine = load;
   if (!item) {
@@ -327,15 +412,20 @@ export function seekBy(seconds: number): void {
 
 export function setVolume(volume: number): void {
   const player = element();
-  player.volume = volume;
-  player.muted = false;
+  for (const one of [player, spare]) {
+    if (!one) continue;
+    one.volume = volume;
+    one.muted = false;
+  }
   update({ volume, muted: false });
 }
 
 export function toggleMute(): void {
   const player = element();
-  player.muted = !player.muted;
-  update({ muted: player.muted });
+  const muted = !player.muted;
+  player.muted = muted;
+  if (spare) spare.muted = muted;
+  update({ muted });
 }
 
 export function toggleShuffle(): void {
@@ -349,7 +439,10 @@ export function cycleRepeat(): void {
 }
 
 export function setEqualizer(equalizer: Equalizer): void {
-  applyEqualizer(element(), equalizer);
+  applyEqualizer(
+    [element(), spare].filter((one) => one !== undefined),
+    equalizer
+  );
   update({ equalizer });
 }
 
