@@ -3,7 +3,9 @@ import { ApiError, describe } from "@web/api/client";
 import { subscribeToken } from "@web/auth/token";
 import { ErrorBoundary } from "@web/components/Error/ErrorBoundary";
 import { Notices, notify } from "@web/components/Shell/Notices";
+import { UpdateNotice } from "@web/components/UpdateNotice/UpdateNotice";
 import { applyPreferences } from "@web/preferences";
+import { startPwa } from "@web/pwa/release";
 import { AppRouter } from "@web/routes";
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -43,9 +45,12 @@ if (container) {
           <ErrorBoundary>
             <AppRouter />
           </ErrorBoundary>
+          <UpdateNotice />
           <Notices />
         </BrowserRouter>
       </QueryClientProvider>
     </React.StrictMode>
   );
 }
+
+startPwa();

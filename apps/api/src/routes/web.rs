@@ -52,11 +52,13 @@ pub async fn serve(mut files: ServeDir<ServeFile>, request: Request) -> Response
                 .get(CONTENT_TYPE)
                 .is_some_and(|value| value.as_bytes().starts_with(b"text/html"));
             headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(CSP));
-            if html {
-                headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
-            } else if hashed && found {
-                headers.insert(CACHE_CONTROL, HeaderValue::from_static(IMMUTABLE));
-            }
+            // Every other name stays the same in the next release: `index.html`, the service worker.
+            let cache = if hashed && found && !html {
+                IMMUTABLE
+            } else {
+                "no-cache"
+            };
+            headers.insert(CACHE_CONTROL, HeaderValue::from_static(cache));
             response
         }
         Err(error) => {
