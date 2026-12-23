@@ -1,5 +1,5 @@
 import { errorResponseSchema, REQUEST_ID_HEADER } from "@homebeats/contracts";
-import { getToken, setToken } from "@web/auth/token";
+import { endPageSession, getToken } from "@web/auth/token";
 import { API_URL } from "@web/config";
 import { log } from "@web/logging";
 
@@ -71,7 +71,7 @@ export async function send(path: string, options: RequestOptions = {}): Promise<
   const error = await readError(response);
   // The session ended. A wrong password has a code of its own.
   if (error.status === 401 && error.code === "UNAUTHORIZED" && token === getToken()) {
-    setToken(null);
+    endPageSession();
   }
   log("warn", "web.api.request.failed", {
     // The query stays out: it can carry what people search for, and tokens.

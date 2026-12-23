@@ -2,9 +2,11 @@ import type { UserResponse } from "@rsauth/contracts";
 import { deviceKeys } from "@web/api/device";
 import { signOut } from "@web/auth/account";
 import { subscribeExportKeys } from "@web/auth/exportKeys";
+import { toUsername } from "@web/auth/token";
 import { DEVICE_URL } from "@web/config";
 import { createHistory, type History, type HistoryState, NO_HISTORY } from "@web/history/history";
 import { memoryPlays, storedPlays } from "@web/history/local";
+import { useServer } from "@web/hooks/useDevice";
 import { log } from "@web/logging";
 import { stopListening, subscribePlays } from "@web/player/listening";
 import { getPreferences } from "@web/preferences";
@@ -44,10 +46,14 @@ export function syncHistory(): void {
 
 /** Keeps the history of `user` while the app is open. */
 export function useHistoryKeeper({ id, username }: UserResponse): void {
+  const server = useServer();
+  // Never the id, which the server could answer differently tomorrow.
+  const key = `${server} ${toUsername(username)}`;
   useEffect(() => {
-    const local = "indexedDB" in globalThis ? storedPlays(id) : memoryPlays();
+    if (!server) return;
+    const local = "indexedDB" in globalThis ? storedPlays(key) : memoryPlays();
     const history = createHistory(
-      { id, username },
+      { key, id, username },
       local,
       announce,
       DEVICE_URL ? deviceKeys : undefined
@@ -68,7 +74,7 @@ export function useHistoryKeeper({ id, username }: UserResponse): void {
       open = undefined;
       announce();
     };
-  }, [id, username]);
+  }, [server, key, id, username]);
 }
 
 /** Signs out after a last sync, because the key goes with the session. */
