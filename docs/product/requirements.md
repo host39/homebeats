@@ -14,7 +14,7 @@ Homebeats is a self-hosted music service for people's own libraries. It should f
 
 ### Additional project details
 
-- The chosen product name is Homebeats. Provide web, Windows, macOS, Linux, Android and iOS access to a self-hosted library with users, a server music directory, upload from clients, library and playlist sync, and streaming. Use RS Auth. Verify Subsonic compatibility against ecosystems such as Navidrome/Airsonic and DSub/Ultrasonic.
+- The chosen product name is Homebeats. Provide web, Windows, macOS, Linux and Android access to a self-hosted library with users, a server music directory, upload from clients, library and playlist sync, and streaming. Use RS Auth. Verify Subsonic compatibility against ecosystems such as Navidrome/Airsonic and DSub/Ultrasonic.
 - Browse by album, artist, folder and recently added; search music; include volume, shuffle, repeat and add/remove from playlists. Add equalizer if straightforward. Fetch artwork and investigate MusicBrainz or alternatives for metadata. Edit metadata and lyrics on phones, support batch updates on larger screens, and allow both manual lyrics and third-party retrieval. Use LRC and portable relative-path M3U playlists.
 - Make MCP first-class: expose track names, genres and other metadata for AI playlists by mood/prompt, lyrics work and library management. Keep playlists synchronized wherever created.
 
