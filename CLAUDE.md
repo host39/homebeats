@@ -12,7 +12,7 @@ Start with the [DotMCP development working agreement](https://github.com/atb00ke
 | Domain features | [Add a domain](.claude/skills/add-domain/SKILL.md) in `packages/core`, implement ports in `packages/database` and wire services in `apps/api` |
 | HTTP and shared types | [API response patterns](.claude/skills/api-response-patterns/SKILL.md), [contract generation](docs/adr/004-contracts-and-type-sharing.md) and [Bruno tests](.claude/skills/bruno-tests/SKILL.md) |
 | Authentication | [RSAuth integration](.claude/rules/rsauth.md) in `apps/api/src/helpers/auth.rs` |
-| Music library | [ADR-006](docs/adr/006-music-library.md): files are the source of truth, `packages/media` touches the folder, `packages/lookup` asks public databases, `packages/security` signs media tickets |
+| Music library | [ADR-006](docs/adr/006-music-library.md): files are the source of truth, `packages/media` touches the folder, `packages/lookup` asks public databases, `packages/security` makes media tickets |
 | Subsonic players | [ADR-009](docs/adr/009-subsonic-players.md) and [supported calls](docs/subsonic.md): the `/rest` adapter in `apps/api/src/routes/subsonic` |
 | Offline downloads | [ADR-010](docs/adr/010-offline-downloads.md): `GET /changes`, and `packages/offline` for the native apps |
 | Assistants | [ADR-011](docs/adr/011-mcp-server.md) and [tools](docs/mcp.md): the `/mcp` adapter in `apps/api/src/routes/mcp` |

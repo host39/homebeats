@@ -14,7 +14,7 @@ The API serves the protocol at `/rest`, version 1.16.1 with the [OpenSubsonic](h
 
 ### Sign-In
 
-- **Player password**: `POST /player-password` makes a random password with 120 bits, shows it once, and replaces the earlier one. The account's own password never works in a player. The server has to read the password to check the MD5 hash, so it is stored sealed with a key derived from `SECRET_KEY`, not hashed.
+- **Player password**: `POST /player-password` makes a random password with 120 bits, shows it once, and replaces the earlier one. The account's own password never works in a player. Only a signed-in person can make one: an access token ends, and what it makes must not outlast it. The server has to read the password to check the MD5 hash, so it is stored sealed with a key derived from `SECRET_KEY`, not hashed.
 - **API key**: OpenSubsonic players can send a personal access token instead. A token that may only read cannot change playlists or start a scan.
 - Every call checks that the account is still active, so disabling it stops its players at once.
 
@@ -37,6 +37,7 @@ The API serves the protocol at `/rest`, version 1.16.1 with the [OpenSubsonic](h
 - All players of an account share one password. An API key for each player avoids that where the player supports it.
 - Someone with both the database and `SECRET_KEY` can read player passwords. They open only that account's music.
 - A new `SECRET_KEY` ends all player passwords.
+- A player password stays valid when the account's password changes or is recovered. Someone who recovers an account after a break-in removes it under Settings, Devices and Subsonic.
 - Players put their credentials in URLs, so a reverse proxy must not log the query of `/rest`.
 
 ## Alternatives Considered

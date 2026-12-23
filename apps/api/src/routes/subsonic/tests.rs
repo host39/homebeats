@@ -3,9 +3,10 @@ use axum::http::header::{CONTENT_RANGE, CONTENT_TYPE, RANGE};
 use axum::http::{Method, Request, StatusCode};
 use homebeats_database::DbPool;
 use homebeats_media::testing::png;
+use rsauth::Scope;
 use serde_json::{Value, json};
 
-use crate::helpers::auth::testing::{disable, read_token};
+use crate::helpers::auth::testing::{access_token, disable, read_token};
 use crate::helpers::testing::{TestResponse, TestServer, app, get, send};
 
 /// A player of one account.
@@ -52,6 +53,21 @@ async fn player<'a>(server: &'a TestServer, session: &str) -> Player<'a> {
         password.expect("a password")
     );
     Player { server, sign_in }
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+async fn an_access_token_cannot_make_a_player_password(db: DbPool) {
+    let server = TestServer::start(db).await;
+    let session = server.register("alice").await;
+    let scopes = vec![Scope::Read, Scope::Write];
+    let token = access_token(&server.identity, &session, scopes).await;
+    let refused = server
+        .call(Method::POST, PASSWORD, &token, Body::empty())
+        .await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    let none = server.get(PASSWORD, &session).await;
+    assert_eq!(none.body["data"], Value::Null);
 }
 
 fn text(value: &Value) -> &str {

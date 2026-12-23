@@ -18,7 +18,7 @@ use utoipa_axum::routes;
 use uuid::Uuid;
 
 use crate::config::AppState;
-use crate::helpers::auth::Caller;
+use crate::helpers::auth::Token;
 use crate::helpers::download::attachment;
 use crate::routes::library::serializer;
 
@@ -35,7 +35,8 @@ pub fn ticket_router() -> OpenApiRouter<AppState> {
 }
 
 /// A ticket for players that load an address without headers, such as an `<audio>` element. It
-/// lasts 12 hours and opens only the stream, download, and artwork routes.
+/// opens only the stream, download, and artwork routes, for 12 hours at most and never longer than
+/// the session or access token it was made with.
 #[utoipa::path(
     post,
     path = "/media-tickets",
@@ -45,14 +46,14 @@ pub fn ticket_router() -> OpenApiRouter<AppState> {
 )]
 async fn create_ticket(
     State(state): State<AppState>,
-    Caller(actor): Caller,
-) -> (StatusCode, Json<DetailsResponse<MediaTicketResponse>>) {
-    let ticket = state.tickets.issue(actor.user_id, Timestamp::now());
+    Token(token): Token,
+) -> Result<(StatusCode, Json<DetailsResponse<MediaTicketResponse>>), HttpError> {
+    let ticket = state.tickets.issue(&token, Timestamp::now())?;
     let data = MediaTicketResponse {
         ticket: ticket.text,
         expires_at: serializer::time(ticket.expires_at),
     };
-    (StatusCode::CREATED, Json(DetailsResponse { data }))
+    Ok((StatusCode::CREATED, Json(DetailsResponse { data })))
 }
 
 #[utoipa::path(

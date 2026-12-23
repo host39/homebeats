@@ -133,7 +133,7 @@ impl Identity {
         known(self.verify(Some(&format!("Bearer {key}")), &method).await)
     }
 
-    /// The caller a media ticket names, while the account is active.
+    /// The caller for an account, while it is active.
     async fn holder(&self, account: UserId) -> Result<Caller, AuthError> {
         let user = self
             .0
@@ -197,6 +197,43 @@ impl<S: Send + Sync> FromRequestParts<S> for Caller {
     }
 }
 
+/// The session or access token of a request behind [`guard`].
+pub struct Token(pub String);
+
+impl<S: Send + Sync> FromRequestParts<S> for Token {
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        parts
+            .headers
+            .get(AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(bearer)
+            .map(|token| Self(token.to_owned()))
+            .ok_or_else(|| {
+                DomainError::internal("api.auth.guard.missing", "the route has no guard").into()
+            })
+    }
+}
+
+/// Refuses access tokens, for what must not outlive the token that made it.
+pub struct SignedIn;
+
+impl<S: Send + Sync> FromRequestParts<S> for SignedIn {
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let Token(token) = Token::from_request_parts(parts, state).await?;
+        if token.starts_with(ACCESS_TOKEN_PREFIX) {
+            return Err(DomainError::forbidden(
+                "An access token cannot do this. Sign in with your account.",
+            )
+            .into());
+        }
+        Ok(Self)
+    }
+}
+
 /// Answers `401` without a valid session or access token.
 pub async fn guard(State(identity): State<Identity>, request: Request, next: Next) -> Response {
     let caller = identity
@@ -231,7 +268,8 @@ struct TicketQuery {
     ticket: Option<String>,
 }
 
-/// [`guard`] that also takes a media ticket from the query.
+/// [`guard`] that also takes a media ticket from the query, which counts as long as the session or
+/// access token it was made with.
 pub async fn media_guard(
     State((identity, tickets)): State<(Identity, MediaTickets)>,
     request: Request,
@@ -241,8 +279,11 @@ pub async fn media_guard(
         .ok()
         .and_then(|Query(query)| query.ticket);
     let caller = match ticket {
-        Some(ticket) => match tickets.verify(&ticket, Timestamp::now()) {
-            Some(account) => identity.holder(account).await,
+        Some(ticket) => match tickets.open(&ticket, Timestamp::now()) {
+            Some(token) => {
+                let header = format!("Bearer {token}");
+                identity.verify(Some(&header), request.method()).await
+            }
             None => Err(AuthError::Unauthorized),
         },
         None => {
@@ -338,6 +379,11 @@ pub(crate) mod testing {
 
     /// A read-only personal access token of the account behind `session`.
     pub async fn read_token(identity: &Identity, session: &str) -> String {
+        access_token(identity, session, vec![Scope::Read]).await
+    }
+
+    /// A personal access token of the account behind `session`.
+    pub async fn access_token(identity: &Identity, session: &str, scopes: Vec<Scope>) -> String {
         let principal = identity
             .0
             .service()
@@ -346,10 +392,7 @@ pub(crate) mod testing {
             .expect("signed in");
         let tokens = identity.0.access_tokens().expect("access tokens are on");
         let created = tokens
-            .create(
-                &principal,
-                NewAccessToken::new("test", vec![Scope::Read], 1),
-            )
+            .create(&principal, NewAccessToken::new("test", scopes, 1))
             .await
             .expect("created");
         created.token.expose().to_owned()
@@ -369,6 +412,14 @@ pub(crate) mod testing {
             .expect("wrapped");
         let vault = keys.create(vec![slot], 1).expect("sealed");
         serde_json::to_value(vault).expect("json")
+    }
+
+    /// Signs a session out.
+    pub async fn sign_out(identity: &Identity, session: &str) {
+        let principal = identity.0.service().verify(session).await;
+        let principal = principal.expect("signed in");
+        let sessions = identity.0.sessions().expect("sessions are on");
+        sessions.logout(&principal).await.expect("signed out");
     }
 
     /// Disables an account, as an administrator would.

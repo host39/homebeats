@@ -4,7 +4,7 @@ Homebeats works with players that speak the Subsonic protocol. [ADR-009](./adr/0
 
 ## Connect a Player
 
-1. Make a player password in the web app under Settings, Devices and Subsonic (or with `POST /api/v1/player-password`). The answer has the username and the password, which is shown only once.
+1. Make a player password in the web app under Settings, Devices and Subsonic (or with `POST /api/v1/player-password` and a session, not an access token). The answer has the username and the password, which is shown only once.
 2. In the player, add a Subsonic server with the address of your Homebeats server (without `/rest`), that username, and that password.
 
 Players that support OpenSubsonic API keys can use a personal access token instead.
