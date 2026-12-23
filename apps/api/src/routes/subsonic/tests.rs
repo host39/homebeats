@@ -6,7 +6,7 @@ use homebeats_media::testing::png;
 use rsauth::Scope;
 use serde_json::{Value, json};
 
-use crate::helpers::auth::testing::{access_token, disable, read_token};
+use crate::helpers::auth::testing::{access_token, disable, read_token, reset_password};
 use crate::helpers::testing::{TestResponse, TestServer, app, get, send};
 
 /// A player of one account.
@@ -260,6 +260,13 @@ async fn only_valid_credentials_open_the_player_routes(db: DbPool) {
     let refused = by_key.failure("createPlaylist", "name=Mix").await;
     assert_eq!(refused, 44, "the key may only read");
     assert_eq!(by_key.failure("ping", "u=bob").await, 43);
+
+    let session = reset_password(&server.identity, &admin, &session, "bob").await;
+    assert_eq!(current.failure("ping", "").await, 40, "a reset account");
+    let ended = server.get(PASSWORD, &session).await;
+    assert_eq!(ended.body, json!({"data": null}));
+    let current = player(&server, &session).await;
+    current.ask("ping", "").await;
 
     disable(&server.identity, &admin, &session).await;
     assert_eq!(current.failure("ping", "").await, 40, "a disabled account");

@@ -10,12 +10,16 @@ use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use homebeats_core::{AccountKeys, Actor, BoxError, DomainError, DomainResult, UserId};
+use homebeats_core::{
+    AccountKeys, Actor, BoxError, DomainError, DomainResult, PlayerPassword, UserId,
+};
 use homebeats_database::{DbPool, Env};
 use homebeats_middleware::HttpError;
 use homebeats_security::{MediaTickets, SecretKey};
 use jiff::Timestamp;
-use rsauth::{ACCESS_TOKEN_PREFIX, AuthConfig, AuthError, Principal, Role, RsAuth, Scope, bearer};
+use rsauth::{
+    ACCESS_TOKEN_PREFIX, AuthConfig, AuthError, Principal, Role, RsAuth, Scope, User, bearer,
+};
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
@@ -118,10 +122,16 @@ impl Identity {
         Ok(user.username.to_string())
     }
 
-    /// The caller for something an account made earlier, such as a player's password or a link,
-    /// while the account is active.
+    /// The caller for a link that an account made earlier, while the account is active.
     pub async fn active(&self, account: UserId) -> DomainResult<Option<Caller>> {
-        known(self.holder(account).await)
+        known(self.holder(account, User::is_active).await)
+    }
+
+    /// The caller behind a player's password, while the account is active. A password from before
+    /// the account's password was changed or recovered no longer counts.
+    pub async fn admitted(&self, password: &PlayerPassword) -> DomainResult<Option<Caller>> {
+        let admits = |user: &User| user.admits(password.created_at);
+        known(self.holder(password.user_id, admits).await)
     }
 
     /// The caller behind a personal access token that a player sends as its API key.
@@ -133,16 +143,18 @@ impl Identity {
         known(self.verify(Some(&format!("Bearer {key}")), &method).await)
     }
 
-    /// The caller for an account, while it is active.
-    async fn holder(&self, account: UserId) -> Result<Caller, AuthError> {
+    /// The caller for an account that passes the check.
+    async fn holder(
+        &self,
+        account: UserId,
+        admits: impl FnOnce(&User) -> bool,
+    ) -> Result<Caller, AuthError> {
         let user = self
             .0
             .service()
             .user(rsauth::UserId::from(account.0))
             .await?;
-        let user = user
-            .filter(|user| !user.is_disabled() && user.pending_since.is_none())
-            .ok_or(AuthError::Unauthorized)?;
+        let user = user.filter(admits).ok_or(AuthError::Unauthorized)?;
         Ok(Caller(Actor {
             user_id: account,
             manages_library: user.role >= Role::Manager,
@@ -313,7 +325,7 @@ async fn enter(caller: Result<Caller, AuthError>, mut request: Request, next: Ne
 #[cfg(test)]
 pub(crate) mod testing {
     use homebeats_database::Env;
-    use rsauth::opaque::Registration;
+    use rsauth::opaque::{Login, Registration};
     use rsauth::testing::Fakes;
     use rsauth::vault::{Keys, OsRandom, RecoveryKey, new_id};
     use rsauth::{AuthConfig, ClientInfo, NewAccessToken, RsAuth, Scope};
@@ -420,6 +432,47 @@ pub(crate) mod testing {
         let principal = principal.expect("signed in");
         let sessions = identity.0.sessions().expect("sessions are on");
         sessions.logout(&principal).await.expect("signed out");
+    }
+
+    /// Resets the password of `username`, as an administrator would, and signs in with a new one.
+    pub async fn reset_password(
+        identity: &Identity,
+        administrator: &str,
+        session: &str,
+        username: &str,
+    ) -> String {
+        let service = identity.0.service();
+        let actor = service.verify(administrator).await.expect("signed in");
+        let account = service.verify(session).await.expect("signed in");
+        let admin = identity.0.admin();
+        let enrollment = admin.enroll(&actor, account.user_id).await.expect("reset");
+        let opaque = identity.0.opaque().expect("password sign-in is on");
+        let (registration, request) = Registration::start(PASSWORD).expect("started");
+        let step = opaque
+            .enroll_start(enrollment.token.expose(), &request)
+            .await
+            .expect("answered");
+        let record = registration
+            .finish(PASSWORD, &step.response)
+            .expect("finished");
+        opaque
+            .enroll_finish(step.token.expose(), &record.upload)
+            .await
+            .expect("enrolled");
+
+        let client = ClientInfo::default();
+        let (login, request) = Login::start(PASSWORD).expect("started");
+        let step = opaque
+            .login_start(username, &request, &client)
+            .await
+            .expect("answered");
+        let proof = login.finish(PASSWORD, &step.response).expect("finished");
+        let outcome = opaque
+            .login_finish(step.token.expose(), &proof.finalization, &client)
+            .await
+            .expect("signed in");
+        let signed_in = outcome.session().expect("no second step");
+        signed_in.token.expose().to_owned()
     }
 
     /// Disables an account, as an administrator would.

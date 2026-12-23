@@ -37,8 +37,10 @@ impl PlayerService {
     /// Makes a new password. Players that use an earlier one have to sign in again.
     pub async fn create(&self, account: UserId, username: &str) -> DomainResult<NewPlayerPassword> {
         let password = self.cipher.generate();
-        // The precision the database keeps.
-        let now = Timestamp::from_second(Timestamp::now().as_second()).unwrap_or_default();
+        // The precision the database keeps. A coarser time could be from before the password change
+        // that this one follows.
+        let now =
+            Timestamp::from_microsecond(Timestamp::now().as_microsecond()).unwrap_or_default();
         self.passwords
             .save(&PlayerPassword {
                 user_id: account,
@@ -58,15 +60,14 @@ impl PlayerService {
         self.passwords.delete(account).await
     }
 
-    /// The account the player signs in to, or `None` when name or proof are wrong.
+    /// The password that fits, or `None` when name or proof are wrong. Whether the account still
+    /// admits it is up to the caller.
     pub async fn verify(
         &self,
         username: &str,
         proof: &PlayerProof,
-    ) -> DomainResult<Option<UserId>> {
+    ) -> DomainResult<Option<PlayerPassword>> {
         let password = self.passwords.find(username).await?;
-        Ok(password
-            .filter(|password| self.cipher.matches(password, proof))
-            .map(|password| password.user_id))
+        Ok(password.filter(|password| self.cipher.matches(password, proof)))
     }
 }

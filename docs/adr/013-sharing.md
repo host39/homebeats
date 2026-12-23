@@ -32,6 +32,7 @@ The routes are `/api/v1/shares` for the owner, and `/api/v1/shared` for whoever 
 
 - Whoever gets the link from the receiver can use it too, and what they save stays with them.
 - A new `SECRET_KEY` breaks every link.
+- A link stays open when its owner's password changes or is recovered, since the receivers have nothing to do with that. It opens only what was shared, and the owner can end it.
 - An album is known by its artist and title. Changing these ends its links.
 - People are responsible for having the right to share what they send.
 
