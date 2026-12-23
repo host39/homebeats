@@ -22,21 +22,38 @@ import {
 import * as opaque from "@serenity-kit/opaque";
 import { apiFetch, send } from "@web/api/client";
 import { keepExportKey } from "@web/auth/exportKeys";
-import { setToken } from "@web/auth/token";
+import { endPageSession, getUsername, startSession, toUsername } from "@web/auth/token";
 import { log } from "@web/logging";
 
 const post = (json: unknown) => ({ method: "POST" as const, json });
 const route = (path: string) => `/api${path}`;
 
 /** A sign-in that still needs a code from an authenticator app, or a recovery code. */
-export type Challenge = { challenge: string };
+export type Challenge = { username: string; challenge: string };
 
 export async function fetchSetup() {
   return (await apiFetch(route(authRoutes.setup), setupStatusBodySchema)).data;
 }
 
+/**
+ * What this device keeps belongs to the typed name. A server that answers for somebody else could
+ * mix up two people.
+ */
+function checkPerson(username: string, user: { username: string }): void {
+  if (toUsername(user.username) !== toUsername(username)) {
+    throw new Error("The server answered for another account. Nothing was changed.");
+  }
+}
+
 export async function fetchMe() {
-  return (await apiFetch(route(authRoutes.me), userBodySchema)).data;
+  const { data } = await apiFetch(route(authRoutes.me), userBodySchema);
+  try {
+    checkPerson(getUsername() ?? "", data);
+  } catch (error) {
+    endPageSession();
+    throw error;
+  }
+  return data;
 }
 
 /** Only this side can check a new password: the server never sees it. */
@@ -76,6 +93,7 @@ async function logIn(username: string, password: string): Promise<Login> {
     return { exportKey, challenge: data.challenge };
   }
   const { data } = signInBodySchema.parse(body);
+  checkPerson(username, data.user);
   return { exportKey, token: data.token, rekey: data.rekey };
 }
 
@@ -83,8 +101,8 @@ async function logIn(username: string, password: string): Promise<Login> {
 export async function signIn(username: string, password: string): Promise<Challenge | null> {
   const login = await logIn(username, password);
   keepExportKey(login.exportKey);
-  if (login.challenge !== undefined) return { challenge: login.challenge };
-  setToken(login.token);
+  if (login.challenge !== undefined) return { username, challenge: login.challenge };
+  startSession(login.token, username);
   // The server's sign-in secret was replaced: the same password is registered again under the
   // new one. Signing in worked either way.
   if (login.rekey) {
@@ -93,13 +111,15 @@ export async function signIn(username: string, password: string): Promise<Challe
   return null;
 }
 
-async function answerChallenge(challenge: string, code: string): Promise<string> {
+async function answerChallenge({ username, challenge }: Challenge, code: string): Promise<string> {
   const options = post({ challenge, code });
-  return (await apiFetch(route(authRoutes.mfaVerify), signInBodySchema, options)).data.token;
+  const { data } = await apiFetch(route(authRoutes.mfaVerify), signInBodySchema, options);
+  checkPerson(username, data.user);
+  return data.token;
 }
 
-export async function verifyCode(challenge: string, code: string): Promise<void> {
-  setToken(await answerChallenge(challenge, code));
+export async function verifyCode(challenge: Challenge, code: string): Promise<void> {
+  startSession(await answerChallenge(challenge, code), challenge.username);
 }
 
 /** Ends a session made here. `logout` would also sign out the native app that passes it on. */
@@ -134,7 +154,9 @@ export async function withNewSignIn<T>(
   keepExportKey(login.exportKey);
   if (login.challenge !== undefined && !code) throw new CodeNeeded();
   const token =
-    login.challenge === undefined ? login.token : await answerChallenge(login.challenge, code);
+    login.challenge === undefined
+      ? login.token
+      : await answerChallenge({ username, challenge: login.challenge }, code);
   try {
     return await work(token);
   } finally {
@@ -195,8 +217,9 @@ export async function register({ username, password, setupToken }: NewAccount): 
     signInBodySchema,
     post(finish)
   );
+  checkPerson(username, signedIn.data.user);
   keepExportKey(exportKey);
-  setToken(signedIn.data.token);
+  startSession(signedIn.data.token, username);
 }
 
 /** Sets the password of an invited account, or of one that was reset. Answers its name. */
@@ -255,7 +278,7 @@ export async function signOut(): Promise<void> {
   try {
     await send(route(authRoutes.logout), { method: "POST" });
   } finally {
-    setToken(null);
+    endPageSession();
   }
 }
 

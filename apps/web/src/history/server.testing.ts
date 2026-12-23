@@ -22,13 +22,22 @@ function stamp({ scheme, kid, verifier, seal, slots }: Omit<Header, "epoch">, ep
   return { scheme, kid, verifier, seal, epoch, createdAt: TIME, updatedAt: TIME, slots: stamped };
 }
 
+type Retired = RetiredKey & { retiredAt: string };
+type Saved = {
+  header: ReturnType<typeof stamp> | null;
+  epoch: number;
+  retired: Retired[];
+  chapters: [string, Chapter][];
+};
+
 export function fakeServer() {
   const chapters = new Map<string, Chapter>();
-  const retired: (RetiredKey & { retiredAt: string })[] = [];
+  const retired: Retired[] = [];
   let header: ReturnType<typeof stamp> | null = null;
   let epoch = 0;
   let requests = 0;
   let failure: Failure | null = null;
+  let after: { path: RegExp; work: () => void } | null = null;
   let hook: ((method: string, path: string) => Promise<void>) | null = null;
 
   function setHeader(next: Omit<Header, "epoch"> | null, at: number) {
@@ -98,6 +107,13 @@ export function fakeServer() {
     return nothing();
   }
 
+  /** Undoes what the answer says was done. */
+  function pretend(path: string) {
+    if (!after?.path.test(path)) return;
+    after.work();
+    after = null;
+  }
+
   async function handle(url: string, { method = "GET", body }: RequestInit = {}) {
     const { pathname, searchParams } = new URL(url, "http://localhost");
     requests += 1;
@@ -114,6 +130,7 @@ export function fakeServer() {
     } else if (method === "GET") response = readVault(pathname);
     else response = changeVault(method, pathname, json);
     if (lost) throw new TypeError("Failed to fetch");
+    if (method !== "GET") pretend(pathname);
     return response;
   }
 
@@ -140,6 +157,18 @@ export function fakeServer() {
         hook = null;
         await work();
       };
+    },
+    /** Does `work` once, after a change like this one. */
+    afterwards(path: RegExp, work: () => void) {
+      after = { path, work };
+    },
+    /** What the server has now, for `restore`. */
+    save: () => ({ header, epoch, retired: [...retired], chapters: [...chapters] }),
+    restore(saved: Saved) {
+      ({ header, epoch } = saved);
+      retired.splice(0, retired.length, ...saved.retired);
+      chapters.clear();
+      for (const [id, chapter] of saved.chapters) chapters.set(id, chapter);
     },
     /** Pretends that nobody ever had a vault. */
     denyVault() {

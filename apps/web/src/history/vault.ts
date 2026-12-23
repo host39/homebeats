@@ -11,11 +11,12 @@ import {
 import type { Edit, Envelope, Header, Keys, RetiredKey, Secret, Slot } from "@rsauth/vault";
 import { ApiError, apiFetch, describe, type RequestOptions, send } from "@web/api/client";
 import { exportKeys } from "@web/auth/exportKeys";
-import { readItem, writeItem } from "@web/storage";
+import type { Memory } from "@web/history/memory";
 
 /**
  * What the account is on this device. Nothing is sent while it is `locked` or `unproven`, which
- * means that the server reports no encryption but cannot prove that its owner ended it.
+ * means that the server reports no encryption without a proof that its owner ended it, or an older
+ * vault than this device knows.
  */
 export type Status = "off" | "locked" | "unlocked" | "unproven";
 type Crypto = typeof import("@rsauth/vault");
@@ -28,7 +29,7 @@ export type KeyStore = {
 export type Unlock = { passphrase: string } | { recovery: string } | { securityKey: true };
 
 /** Names the format of a chapter. Chapters sealed with another label never open. */
-const LABEL = "homebeats/history/v1";
+const LABEL = "homebeats/history/v2";
 const KIND = "chapter";
 const route = (path: string) => `/api${path}`;
 
@@ -65,10 +66,13 @@ export type Vault = ReturnType<typeof createVault>;
 
 /**
  * Without a `store` the key stays in memory, so a reload asks to unlock again. The page itself only
- * stores the highest version of the vault, which exposes a server that answers with an older one.
+ * remembers what exposes a server that answers with an older vault.
  */
-export function createVault(account: { id: string; username: string }, store?: KeyStore) {
-  const storageKey = `homebeats.vault.${account.id}`;
+export function createVault(
+  account: { id: string; username: string },
+  memory: Memory,
+  store?: KeyStore
+) {
   let crypto: Crypto | undefined;
   let status: Status = "off";
   let header: Header | null = null;
@@ -76,14 +80,16 @@ export function createVault(account: { id: string; username: string }, store?: K
   /** Sent to the server without an answer yet, so the vault may already use it. */
   let pending: Keys | null = null;
   let retired: RetiredKey[] = [];
-  /** Every key that opens a chapter of this account, by its id. */
+  /** What the server answered last, also when it is not believed. */
+  let offered: Header | null = null;
+  /** The keys that open chapters, by their ids: the current one, and those it just replaced. */
   const known = new Map<string, Keys>();
   /** What the `store` has. `undefined` until it was asked. */
   let stored: Keys | null | undefined;
   /** The export key that the password slot was last wrapped with. */
   let wrappedWith: Uint8Array | undefined;
 
-  const seen = () => Number(readItem(storageKey)) || 0;
+  const seen = () => memory.get().epoch;
   const loaded = async () => {
     crypto ??= await loadCrypto();
     return crypto;
@@ -107,13 +113,15 @@ export function createVault(account: { id: string; username: string }, store?: K
     }
   }
 
-  /** Walks back from the current key to every key it replaced. */
+  /** Walks back from the current key to the one that every chapter once had. */
   function collectKeys(from: Crypto, current: Keys) {
+    const { settled } = memory.get();
     let key = current;
     for (;;) {
       const kid = from.keyId(key);
       if (known.has(kid) && key !== current) return;
       known.set(kid, key);
+      if (kid === settled) return;
       const previous = retired.find((entry) => entry.nextKid === kid && entry.wrap);
       if (!previous) return;
       key = from.openRetired(key, previous);
@@ -124,7 +132,7 @@ export function createVault(account: { id: string; username: string }, store?: K
     keys = opened;
     header = vault;
     status = "unlocked";
-    if (vault.epoch > seen()) writeItem(storageKey, String(vault.epoch));
+    memory.saw(vault.epoch);
     collectKeys(from, opened);
   }
 
@@ -162,10 +170,14 @@ export function createVault(account: { id: string; username: string }, store?: K
   }
 
   function judge(from: Crypto, next: Header | null): Status {
+    const { epoch, isOn } = memory.get();
     try {
-      return from.standing(keys, seen(), next, retired);
+      // An account that was only seen locked has no checked epoch yet.
+      return from.standing(keys, isOn ? Math.max(epoch, 1) : epoch, next, retired);
     } catch (error) {
-      if (from.isVaultError(error, "Unproven")) return "unproven";
+      if (from.isVaultError(error, "Unproven") || from.isVaultError(error, "Rollback")) {
+        return "unproven";
+      }
       throw tampered();
     }
   }
@@ -187,12 +199,17 @@ export function createVault(account: { id: string; username: string }, store?: K
   async function read() {
     await recall();
     const next = await fetchHeader();
-    if (!next && !keys && !pending && !seen()) {
+    offered = next;
+    if (!next && !keys && !pending && !memory.get().isOn) {
       header = null;
       status = "off";
       return;
     }
-    const from = await loaded();
+    await compare(await loaded(), next);
+  }
+
+  /** Believes `next` as far as the keys and the memory of this device confirm it. */
+  async function compare(from: Crypto, next: Header | null) {
     // It still opens what other devices sent before encryption ended.
     if (keys) known.set(from.keyId(keys), keys);
     if (pending && next && from.keyId(pending) === next.kid) keys = pending;
@@ -200,6 +217,7 @@ export function createVault(account: { id: string; username: string }, store?: K
     status = judge(from, next);
     if (status === "unproven") return;
     header = next;
+    if (next) memory.set({ isOn: true });
     if (next && keys && status === "unlocked") accept(from, next, keys);
     else if (next) {
       keys = null;
@@ -211,6 +229,7 @@ export function createVault(account: { id: string; username: string }, store?: K
     const { crypto, keys, header } = unlocked();
     const json = crypto.change(keys, header, edit, seen()).change;
     await send(route(authRoutes.vault), { method: "PATCH", json });
+    memory.saw(header.epoch + 1);
     await read();
   }
 
@@ -226,6 +245,16 @@ export function createVault(account: { id: string; username: string }, store?: K
     if (!exportKey) throw new Error("Enter your password first.");
     wrappedWith = exportKey;
     return from.passwordSlot(key, from.newSlotId(), "Sign-In Password", exportKey);
+  }
+
+  async function dropKeys() {
+    await store?.remove();
+    stored = null;
+    keys = null;
+    pending = null;
+    header = null;
+    known.clear();
+    status = "off";
   }
 
   return {
@@ -245,6 +274,14 @@ export function createVault(account: { id: string; username: string }, store?: K
     /** The id of the key that new chapters carry. */
     get kid(): string | null {
       return status === "unlocked" ? (header?.kid ?? null) : null;
+    },
+    /** Every chapter has the current key now, so nothing with an earlier one is accepted again. */
+    settle(): void {
+      const { crypto, keys } = unlocked();
+      const kid = crypto.keyId(keys);
+      known.clear();
+      known.set(kid, keys);
+      memory.set({ settled: kid });
     },
     get hasKeys(): boolean {
       return known.size > 0;
@@ -283,6 +320,7 @@ export function createVault(account: { id: string; username: string }, store?: K
       const body = from.createVault(fresh, slots, Math.max(next.data.epoch, seen() + 1));
       pending = fresh;
       await post(authRoutes.vault, body, { token });
+      memory.set({ epoch: body.epoch, isOn: true });
     },
 
     /** Replaces the key. */
@@ -293,6 +331,8 @@ export function createVault(account: { id: string; username: string }, store?: K
       const { rotation } = crypto.rotate(fresh, keys, header, slots, seen());
       pending = fresh;
       await post(authRoutes.rotateVault, rotation);
+      // A server that goes on with the replaced key is found out now.
+      memory.saw(header.epoch + 1);
     },
 
     /** Deletes the vault. Its history must be on this device before. */
@@ -300,19 +340,23 @@ export function createVault(account: { id: string; username: string }, store?: K
       const { crypto, keys, header } = unlocked();
       await post(authRoutes.disableVault, crypto.disable(keys, header, seen()));
       // This person ended it here, so this device needs no confirmation later.
-      writeItem(storageKey, null);
+      memory.end(header.epoch + 1);
     },
 
     /** Encryption is off, and no chapter needs the key any more. */
     async forget() {
-      await store?.remove();
-      stored = null;
-      keys = null;
-      pending = null;
-      header = null;
-      known.clear();
-      writeItem(storageKey, null);
-      status = "off";
+      const kid = keys && crypto?.keyId(keys);
+      const end = retired.find((entry) => entry.kid === kid);
+      memory.end(end ? end.epoch + 1 : 0);
+      await dropKeys();
+    },
+
+    /** The person knows why the server answers something else than this device remembers. */
+    async believe() {
+      // A server that was restored from a backup has an older vault, which starts over here.
+      if (offered && offered.epoch < seen()) memory.clear();
+      else memory.end(0);
+      await dropKeys();
     },
 
     remove: (id: string) => change({ remove: [id] }),

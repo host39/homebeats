@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { describe } from "@web/api/client";
-import { fetchSetup, register, signIn, verifyCode } from "@web/auth/account";
+import { type Challenge, fetchSetup, register, signIn, verifyCode } from "@web/auth/account";
 import { useToken } from "@web/auth/session";
 import { AuthCard } from "@web/components/Auth/AuthCard";
 import Button from "@web/components/Button/Button";
@@ -28,13 +28,13 @@ const Submit: FC<{ busy: boolean; children: string }> = ({ busy, children }) => 
   </Button>
 );
 
-const SignInForm: FC<{ onChallenge: (challenge: string) => void }> = ({ onChallenge }) => {
+const SignInForm: FC<{ onChallenge: (challenge: Challenge) => void }> = ({ onChallenge }) => {
   const { busy, problem, run } = useAsync();
   const onSubmit: Form["onSubmit"] = (event) => {
     const field = fields(event);
     void run(async () => {
       const step = await signIn(field("username"), field("password"));
-      if (step) onChallenge(step.challenge);
+      if (step) onChallenge(step);
     });
   };
   return (
@@ -59,7 +59,7 @@ const SignInForm: FC<{ onChallenge: (challenge: string) => void }> = ({ onChalle
   );
 };
 
-const CodeForm: FC<{ challenge: string }> = ({ challenge }) => {
+const CodeForm: FC<{ challenge: Challenge }> = ({ challenge }) => {
   const { busy, problem, run } = useAsync();
   const onSubmit: Form["onSubmit"] = (event) => {
     const field = fields(event);
@@ -130,7 +130,7 @@ const SignInPage: FC = () => {
   const token = useToken();
   const { state } = useLocation();
   const setup = useQuery({ queryKey: ["setup"], queryFn: fetchSetup });
-  const [challenge, setChallenge] = useState<string>();
+  const [challenge, setChallenge] = useState<Challenge>();
   const [joining, setJoining] = useState(false);
 
   if (token) return <Navigate to={state?.from ?? path.home} replace />;

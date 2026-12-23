@@ -6,15 +6,22 @@ import { ApiError } from "@web/api/client";
 import { deleteChapter, fetchChapter, fetchChapters, saveChapter } from "@web/api/history";
 import { distribute, pad, read } from "@web/history/chapters";
 import type { LocalPlay, LocalPlays } from "@web/history/local";
+import { createMemory, GONE } from "@web/history/memory";
 import { merge } from "@web/history/plays";
 import { createVault, explain, type KeyStore, type Status, type Vault } from "@web/history/vault";
 import { currentPlayId, type Play } from "@web/player/listening";
 
+type ServerChapter = { version: string; kid: string; sealed: string };
 type Chapter = {
   version: string;
-  kid: string;
+  /** The key that sealed it. `null` when the server has to get it again. */
+  kid: string | null;
+  /** Counts the changes. */
+  edit: number;
   /** `null` for a chapter that no key of this device opens. */
   plays: Play[] | null;
+  /** This device has seen a newer one, or deleted it. */
+  isOlder: boolean;
 };
 
 export type HistoryState = {
@@ -26,6 +33,8 @@ export type HistoryState = {
   waiting: number;
   /** Chapters on the server that no key opens. */
   unreadable: number;
+  /** Chapters on the server that are older than what this device has seen. */
+  older: number;
   slots: Vault["slots"];
   /** Why the last sync failed. */
   problem: string | null;
@@ -36,6 +45,7 @@ export const NO_HISTORY: HistoryState = {
   plays: [],
   waiting: 0,
   unreadable: 0,
+  older: 0,
   slots: [],
   problem: null,
 };
@@ -50,14 +60,18 @@ const isOutdated = (error: unknown) =>
 
 export type History = ReturnType<typeof createHistory>;
 
+/** `account.key` names the server and the person without what the server says. */
 export function createHistory(
-  account: { id: string; username: string },
+  account: { key: string; id: string; username: string },
   local: LocalPlays,
   announce: () => void,
   keys?: KeyStore
 ) {
-  const vault = createVault(account, keys);
+  const memory = createMemory(account.key);
+  const vault = createVault(account, memory, keys);
   const chapters = new Map<string, Chapter>();
+  /** Plays that were deleted here since the app started. An older chapter does not return them. */
+  const removed = new Set<string>();
   let kept: LocalPlay[] = [];
   let state = NO_HISTORY;
   let asked = false;
@@ -67,12 +81,13 @@ export function createHistory(
     kept = await local.all();
     const all = [...chapters.values()];
     // What was read stays in memory for the way back, and is not shown while it is locked.
-    const readable = vault.status === "unlocked" ? all.flatMap(({ plays }) => plays ?? []) : [];
+    const open = vault.status === "unlocked" ? readable().flatMap(({ plays }) => plays) : [];
     state = {
       status: asked ? vault.status : "loading",
-      plays: merge([...readable, ...kept.map(({ play }) => play)]),
+      plays: merge([...open, ...kept.map(({ play }) => play)]),
       waiting: kept.length,
       unreadable: all.filter(({ plays }) => plays === null).length,
+      older: all.filter(({ isOlder }) => isOlder).length,
       slots: vault.slots,
       problem,
     };
@@ -101,12 +116,28 @@ export function createHistory(
     asked = true;
   }
 
-  function open(id: string, envelope: { kid: string; sealed: string }): Play[] | null {
+  /** What a chapter of the server means here. */
+  function open(id: string, { version, kid, sealed }: ServerChapter): Chapter {
+    let content: ReturnType<typeof read>;
     try {
-      return read(vault.open(id, envelope));
+      content = read(vault.open(id, { kid, sealed }));
     } catch {
-      return null;
+      return { version, kid, edit: 0, plays: null, isOlder: false };
     }
+    const { edit, plays } = content;
+    const mine = chapters.get(id);
+    const newer = mine?.plays && !mine.isOlder ? mine.plays : null;
+    const newest = Math.max(memory.get().edits[id] ?? 0, (newer && mine?.edit) ?? 0);
+    if (edit >= newest) {
+      memory.setEdit(id, edit);
+      return { version, kid, edit, plays, isOlder: false };
+    }
+    // After a server was restored from a backup, the plays it lost are sent again.
+    if (newer && mine?.edit === newest) {
+      const all = merge([...newer, ...plays]).filter((play) => !removed.has(play.id));
+      return { version, kid: null, edit: newest, plays: all, isOlder: false };
+    }
+    return { version, kid, edit, plays, isOlder: true };
   }
 
   /** Reads what changed on the server. */
@@ -119,22 +150,23 @@ export function createHistory(
       if (known?.version === version && known.plays) continue;
       const chapter = await fetchChapter(id);
       if (!chapter) chapters.delete(id);
-      else {
-        const { kid, sealed } = chapter;
-        chapters.set(id, { version: chapter.version, kid, plays: open(id, { kid, sealed }) });
-      }
+      else chapters.set(id, open(id, chapter));
     }
   }
 
   async function write(id: string, plays: Play[]) {
-    const replaces = chapters.get(id)?.version ?? null;
+    const before = chapters.get(id);
+    const replaces = before?.version ?? null;
     if (plays.length > 0) {
-      const { kid, sealed } = vault.seal(id, pad(plays));
+      const edit = (before?.edit ?? 0) + 1;
+      const { kid, sealed } = vault.seal(id, pad(edit, plays));
       const version = await saveChapter(id, { replaces, kid, sealed });
-      chapters.set(id, { version, kid, plays });
+      chapters.set(id, { version, kid, edit, plays, isOlder: false });
+      memory.setEdit(id, edit);
     } else if (replaces) {
       await deleteChapter(id, replaces);
       chapters.delete(id);
+      memory.setEdit(id, GONE);
     }
   }
 
@@ -153,7 +185,11 @@ export function createHistory(
   }
 
   const readable = () =>
-    [...chapters].flatMap(([id, { kid, plays }]) => (plays ? [{ id, kid, plays }] : []));
+    [...chapters].flatMap(([id, { kid, plays, isOlder }]) =>
+      plays && !isOlder ? [{ id, kid, plays }] : []
+    );
+
+  const hasOlder = () => [...chapters.values()].some(({ isOlder }) => isOlder);
 
   /** Encrypts the plays that wait, and chapters that still have an older key. */
   async function push() {
@@ -162,6 +198,7 @@ export function createHistory(
     const changed = distribute(readable(), added, vault.kid, vault.newId);
     for (const [id, plays] of changed) await write(id, plays);
     await local.drop(waiting);
+    if (!hasOlder()) vault.settle();
   }
 
   async function syncNow() {
@@ -190,6 +227,9 @@ export function createHistory(
     while (chapters.size > 0) {
       const open = readable();
       if (open.length < chapters.size) {
+        if (hasOlder()) {
+          throw new Error("The server has an older copy of the history. Look at it first.");
+        }
         throw new Error(
           "A part of the history does not open with your key. Delete the whole history first."
         );
@@ -232,19 +272,41 @@ export function createHistory(
         }
         await onLatest(async () => {
           for (const { id, plays } of readable()) {
-            const rest = plays.filter((play) => !chosen(play));
-            if (rest.length < plays.length) await write(id, rest);
+            const gone = plays.filter(chosen);
+            for (const play of gone) removed.add(play.id);
+            if (gone.length > 0)
+              await write(
+                id,
+                plays.filter((play) => !gone.includes(play))
+              );
           }
         });
         const plays = (await local.all()).filter(({ play }) => chosen(play));
         await local.remove(plays.map(({ id }) => id));
       }),
 
+    /** The person takes the older chapters that the server has. */
+    useOlder: () =>
+      run(async () => {
+        for (const [id, chapter] of chapters) {
+          if (!chapter.isOlder) continue;
+          const newest = memory.get().edits[id] ?? 0;
+          const edit = newest === GONE ? chapter.edit : newest;
+          memory.setEdit(id, edit);
+          // Sent again above the lost one, so that the other devices take it too.
+          chapters.set(id, { ...chapter, edit, kid: null, isOlder: false });
+        }
+        await syncNow();
+      }),
+
     /** Works without the key too, for a history that nobody can open any more. */
     removeAll: () =>
       run(async () => {
         await follow();
-        for (const { id, version } of await fetchChapters()) await deleteChapter(id, version);
+        for (const { id, version } of await fetchChapters()) {
+          await deleteChapter(id, version);
+          memory.setEdit(id, GONE);
+        }
         chapters.clear();
         const plays = await local.all();
         await local.remove(plays.map(({ id }) => id));

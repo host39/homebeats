@@ -348,7 +348,8 @@ export const sharedMusicResponseSchema = z.object({
 }) satisfies z.ZodType<SharedMusicResponse>;
 
 export const chapterVersionResponseSchema = z.object({
-  id: z.string(),
+  // It becomes a part of the address of the next request.
+  id: z.uuid(),
   version: z.string(),
   kid: z.string(),
 }) satisfies z.ZodType<ChapterVersionResponse>;

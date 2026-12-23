@@ -4,6 +4,7 @@
 import { readItem, writeItem } from "@web/storage";
 
 const TOKEN_KEY = "homebeats.token";
+const USERNAME_KEY = "homebeats.username";
 
 const listeners = new Set<() => void>();
 let current = readItem(TOKEN_KEY);
@@ -12,8 +13,25 @@ export function getToken(): string | null {
   return current;
 }
 
-/** Signs in with `token`, or out with `null`. */
-export function setToken(token: string | null): void {
+/** The name that the person typed to sign in, which no answer of the server can change. */
+export function getUsername(): string | null {
+  return readItem(USERNAME_KEY);
+}
+
+/** Usernames that differ only in case or spaces around them are one account. */
+export const toUsername = (typed: string) => typed.trim().toLowerCase();
+
+/** Signs in as `username` with `token`. */
+export function startSession(token: string, username: string): void {
+  writeItem(USERNAME_KEY, toUsername(username));
+  setToken(token);
+}
+
+export function endPageSession(): void {
+  setToken(null);
+}
+
+function setToken(token: string | null): void {
   if (token === current) return;
   current = token;
   writeItem(TOKEN_KEY, token);

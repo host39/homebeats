@@ -86,7 +86,8 @@ const HistoryPage: FC = () => {
 
 /** Where the history is, and what is missing from it. */
 const Notes: FC = () => {
-  const { status, waiting, unreadable } = useHistoryState();
+  const { status, waiting, unreadable, older } = useHistoryState();
+  const { busy, problem, run } = useAsync();
   return (
     <>
       {status === "off" && (
@@ -100,6 +101,22 @@ const Notes: FC = () => {
       )}
       {status === "unlocked" && waiting > 0 && (
         <p className="mb-3 text-muted">{plural(waiting, "play")} not encrypted and sent yet.</p>
+      )}
+      {status === "unlocked" && older > 0 && (
+        <div className="mb-3 text-muted">
+          <p>
+            The server has an older copy of {plural(older, "part")} of the history, or parts that
+            you deleted. They are left out. Take them only if the server was restored from a backup.
+          </p>
+          <Button
+            className="mt-2"
+            disabled={busy}
+            onClick={() => void run(() => getHistory().useOlder())}
+          >
+            Take the Older Parts
+          </Button>
+          <Problem text={problem} />
+        </div>
       )}
       {unreadable > 0 && (
         <p className="mb-3 text-muted">

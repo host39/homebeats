@@ -11,7 +11,7 @@ import type { KeyStore } from "@web/history/vault";
 import type { Play } from "@web/player/listening";
 
 let accounts = 0;
-let account: { id: string; username: string };
+let account: { key: string; id: string; username: string };
 let server: ReturnType<typeof fakeServer>;
 let recovery: string;
 
@@ -22,7 +22,7 @@ beforeAll(async () => {
 
 function newAccount() {
   accounts += 1;
-  account = { id: `account-${accounts}`, username: "alice" };
+  account = { key: `server alice-${accounts}`, id: `id-${accounts}`, username: "alice" };
   server = fakeServer();
   globalThis.fetch = server.fetch;
   recovery = newRecoveryKey();
@@ -237,8 +237,127 @@ test("a server that denies the vault gets nothing", async () => {
   await second.add(play("private"));
   await second.sync();
   expect(second.state.status).toBe("unproven");
-  await second.secure(second.vault.forget);
+  await second.secure(second.vault.believe);
   expect(second.state).toMatchObject({ status: "off", waiting: 1 });
+});
+
+test("an account that this device only saw locked does not count as unencrypted", async () => {
+  await encrypted();
+  account = { ...account, key: "only seen locked" };
+  const second = device();
+  await second.sync();
+  server.denyVault();
+  account = { ...account, id: "another-id" };
+  const later = device();
+  await later.sync();
+  expect(later.state.status).toBe("unproven");
+});
+
+test("a replaced key does not come back, also after signing out", async () => {
+  keepExportKey(`${"D".repeat(85)}A`);
+  const first = await encrypted();
+  await first.secure(() => first.vault.addPassword());
+  const before = server.save();
+  await first.secure(() => first.vault.rotate(newRecoveryKey(), true));
+
+  server.restore(before);
+  account = { ...account, id: "another-id" };
+  const later = device();
+  await later.add(play("private"));
+  await later.sync();
+  expect(later.state).toMatchObject({ status: "unproven", waiting: 1 });
+
+  // The person says that the server was restored from a backup.
+  await later.secure(later.vault.believe);
+  expect(later.state).toMatchObject({ status: "unlocked", waiting: 0 });
+  expect(ids(later)).toEqual(["play-0", "play-1", "private"]);
+});
+
+test.each(["rotate", "disable", "remove"] as const)(
+  "a server cannot only pretend: %s",
+  async (step) => {
+    keepExportKey(`${"E".repeat(85)}A`);
+    const first = await encrypted();
+    await first.secure(() => first.vault.addPassword());
+    const [slot] = first.state.slots.filter(({ kind }) => kind === "password");
+    const before = server.save();
+    const work = {
+      rotate: () => first.secure(() => first.vault.rotate(newRecoveryKey(), false)),
+      disable: () => first.turnOff(),
+      remove: () => first.secure(() => first.vault.remove(slot?.id ?? "")),
+    };
+    server.afterwards(/vault/, () => server.restore(before));
+    await work[step]();
+    expect(first.state.status).toBe("unproven");
+    const later = device();
+    await later.sync();
+    expect(later.state.status).toBe("unproven");
+  }
+);
+
+test("once everything has the new key, nothing with the old one is read", async () => {
+  const first = await encrypted();
+  const [[id, old] = ["", undefined]] = [...server.chapters];
+  if (!old) throw new Error("There is no chapter.");
+  recovery = newRecoveryKey();
+  await first.secure(() => first.vault.rotate(recovery, false));
+  // Somebody with the old key makes a chapter, and here it is a copy under its own id.
+  await first.remove(() => true);
+  server.chapters.set(id, { ...old, version: "forged" });
+  await first.sync();
+  expect(first.state).toMatchObject({ unreadable: 1, plays: [] });
+  expect(server.chapters.get(id)?.kid).toBe(old.kid);
+});
+
+test("an older copy of a chapter does not bring deleted plays back", async () => {
+  const first = await encrypted();
+  const [[id, old] = ["", undefined]] = [...server.chapters];
+  if (!old) throw new Error("There is no chapter.");
+  await first.remove(({ id }) => id === "play-0");
+
+  // This one knows what was deleted.
+  server.chapters.set(id, { ...old, version: "older" });
+  await first.sync();
+  expect(ids(first)).toEqual(["play-1"]);
+  expect(first.state.older).toBe(0);
+
+  // After a start, nobody here has the newer one, so the person decides.
+  server.chapters.set(id, { ...old, version: "older again" });
+  const later = await secondDevice();
+  expect(later.state).toMatchObject({ older: 1, plays: [] });
+  await expect(later.turnOff()).rejects.toThrow("older copy");
+  await later.useOlder();
+  expect(later.state.older).toBe(0);
+  expect(ids(later)).toEqual(["play-0", "play-1"]);
+
+  await later.remove(() => true);
+  server.chapters.set(id, { ...old, version: "deleted" });
+  await later.sync();
+  expect(later.state).toMatchObject({ older: 1, plays: [] });
+});
+
+test("plays that a restored server lost are sent again", async () => {
+  const first = await encrypted();
+  const before = server.save();
+  await first.add(play("newer"));
+  await first.sync();
+  server.restore(before);
+  await first.sync();
+  expect(first.state.older).toBe(0);
+  expect(ids(await secondDevice())).toEqual(["newer", "play-0", "play-1"]);
+});
+
+test("a server cannot name another address as a chapter", async () => {
+  const first = await encrypted();
+  const [chapter] = [...server.chapters.values()];
+  if (!chapter) throw new Error("There is no chapter.");
+  server.chapters.set("../../../device/key", chapter);
+  let asked = false;
+  server.before("DELETE", /device/, async () => {
+    asked = true;
+  });
+  await expect(first.removeAll()).rejects.toThrow();
+  expect(asked).toBe(false);
 });
 
 test("turning encryption off keeps what another device sends at the last moment", async () => {
