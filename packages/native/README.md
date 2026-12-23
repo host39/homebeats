@@ -6,7 +6,7 @@ This folder is also the root of the apps' own Cargo workspace. They need the web
 
 ## Secret Store
 
-`src/keys.rs` keeps the key of an encrypted history ([ADR-016](../../docs/adr/016-play-history.md)): in the Secret Service on Linux, the Keychain on macOS, the Credential Manager on Windows, and the Keystore on Android. Its test needs the real store, so it only runs when asked. On Linux without a desktop session:
+`src/keys.rs` keeps the key of an encrypted history ([ADR-016](../../docs/adr/016-play-history.md)): in the Secret Service on Linux, the Keychain on macOS and iOS, the Credential Manager on Windows, and the Keystore on Android. Its test needs the real store, so it only runs when asked. On Linux without a desktop session:
 
 ```bash
 dbus-run-session -- bash -c 'echo -n test | gnome-keyring-daemon --unlock --components=secrets &&

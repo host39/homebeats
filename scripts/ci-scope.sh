@@ -31,7 +31,7 @@ classify() (
       packages/contracts/*) rust=true web=true ;;
       packages/vault/*) rust=true web=true image=true ;;
       # The native workflow checks these.
-      apps/apk/*|apps/dap/*|packages/native/*|native.mk|scripts/smoke-desktop.sh|.github/workflows/native.yml) ;;
+      apps/apk/*|apps/dap/*|apps/ios/*|packages/native/*|native.mk|scripts/smoke-desktop.sh|.github/workflows/native.yml) ;;
       *) return 1 ;;
     esac
   done < "$paths"

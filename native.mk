@@ -1,5 +1,5 @@
 # The Tauri apps are a Cargo workspace of their own (`packages/native/README.md`).
-.PHONY: desktop apk native-check dev-desktop
+.PHONY: desktop apk ipa native-check dev-desktop
 
 NATIVE := packages/native
 
@@ -17,3 +17,10 @@ dev-desktop:
 
 apk:
 	pnpm --filter @homebeats/apk tauri android build --debug --apk --target aarch64
+
+# An unsigned .ipa for AltStore, which signs it on the phone's behalf; no Apple developer team.
+# `tauri ios init` writes the Xcode project with Tauri's icon, so the app's icons go in after it.
+ipa:
+	test -d apps/ios/gen/apple || pnpm --filter @homebeats/ios tauri ios init --ci --skip-targets-install
+	cp apps/ios/icons/ios/*.png apps/ios/gen/apple/Assets.xcassets/AppIcon.appiconset/
+	pnpm --filter @homebeats/ios tauri ios build --no-sign --ci --target aarch64

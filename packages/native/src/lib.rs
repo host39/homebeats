@@ -4,7 +4,7 @@
 mod keys;
 mod navigation;
 
-use homebeats_device::DeviceOptions;
+use homebeats_device::{DeviceOptions, Running};
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tracing_subscriber::EnvFilter;
 
@@ -43,13 +43,21 @@ pub fn window<R: Runtime>(
     app: &AppHandle<R>,
     options: DeviceOptions,
 ) -> Result<WebviewWindowBuilder<'_, R, AppHandle<R>>, Box<dyn std::error::Error>> {
-    let address = tauri::async_runtime::block_on(homebeats_device::start(options))?;
-    let script = format!("window.homebeatsDevice = '{address}';");
+    let device = tauri::async_runtime::block_on(homebeats_device::start(options))?;
+    let script = format!("window.homebeatsDevice = '{}';", device.address);
+    app.manage(device);
     let opener = app.clone();
     let window = WebviewWindowBuilder::new(app, MAIN, WebviewUrl::default())
         .initialization_script(script)
         .on_navigation(move |url| navigation::decide(&opener, url));
     Ok(window)
+}
+
+/// Opens the port of the device's API again, for systems that close it while the app sleeps.
+pub fn listen_again<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(device) = app.try_state::<Running>() {
+        device.listen_again();
+    }
 }
 
 pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R>> {

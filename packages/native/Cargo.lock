@@ -1645,6 +1645,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "homebeats-ios"
+version = "0.0.0"
+dependencies = [
+ "homebeats-device",
+ "homebeats-native",
+ "objc2-avf-audio",
+ "objc2-foundation",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-opener",
+ "tracing",
+]
+
+[[package]]
 name = "homebeats-media"
 version = "0.0.0"
 dependencies = [
@@ -2644,6 +2658,17 @@ dependencies = [
  "objc2-foundation",
  "objc2-quartz-core",
  "objc2-uniform-type-identifiers",
+]
+
+[[package]]
+name = "objc2-avf-audio"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13a380031deed8e99db00065c45937da434ca987c034e13b87e4441f9e4090be"
+dependencies = [
+ "bitflags",
+ "objc2",
+ "objc2-foundation",
 ]
 
 [[package]]

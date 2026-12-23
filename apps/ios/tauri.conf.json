@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Homebeats",
+  "version": "0.0.0",
+  "identifier": "com.host39.homebeats",
+  "build": {
+    "beforeBuildCommand": "pnpm --filter @homebeats/web build",
+    "frontendDist": "../web/dist",
+    "devUrl": "http://localhost:4000",
+    "removeUnusedCommands": true
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "capabilities": [],
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' blob: data: http://127.0.0.1:*",
+        "media-src": "'self' blob: http://127.0.0.1:*",
+        "connect-src": "'self' http://127.0.0.1:*",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'self'"
+      },
+      "devCsp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["../dap/icons/128x128.png"],
+    "iOS": {
+      "minimumSystemVersion": "16.4"
+    }
+  }
+}

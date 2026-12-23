@@ -1,5 +1,5 @@
 //! The secret store of the system: the Secret Service on Linux (GNOME Keyring, KWallet), the
-//! Keychain on macOS, the Credential Manager on Windows, and the Keystore on Android.
+//! Keychain on macOS and iOS, the Credential Manager on Windows, and the Keystore on Android.
 
 use std::sync::{Arc, mpsc};
 use std::thread;
@@ -22,6 +22,8 @@ pub struct SystemKeys {
 fn open() -> Result<Arc<CredentialStore>> {
     #[cfg(target_os = "android")]
     let store = android_native_keyring_store::Store::new()?;
+    #[cfg(target_os = "ios")]
+    let store = apple_native_keyring_store::protected::Store::new()?;
     #[cfg(target_os = "linux")]
     let store = zbus_secret_service_keyring_store::Store::new()?;
     #[cfg(target_os = "macos")]

@@ -31,7 +31,7 @@ pub fn client() -> Result<reqwest::Client, StartError> {
 fn roots() -> RootCertStore {
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
     roots
 }

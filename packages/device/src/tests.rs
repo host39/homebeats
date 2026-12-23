@@ -21,7 +21,7 @@ use tempfile::TempDir;
 use tokio::net::TcpListener;
 
 use crate::testing::{MemoryKeys, track};
-use crate::{DeviceOptions, start};
+use crate::{DeviceOptions, Running, start};
 
 const ORIGIN: &str = "tauri://localhost";
 
@@ -118,6 +118,7 @@ async fn serve() -> Server {
 }
 
 struct Page {
+    device: Running,
     base: String,
     http: reqwest::Client,
 }
@@ -132,12 +133,15 @@ impl Page {
             state: home.join("state"),
             folder: home.join("Music"),
             downloads: home.join("Downloads"),
+            shown_from: Some(home.to_owned()),
             keys,
             origins: vec![ORIGIN.to_owned()],
             choose_folder: None,
         };
+        let device = start(options).await.expect("started");
         Self {
-            base: start(options).await.expect("started"),
+            base: device.address.clone(),
+            device,
             http: reqwest::Client::new(),
         }
     }
@@ -244,7 +248,7 @@ async fn music_plays_on_without_the_server() {
     let saved = page.call(Method::POST, "/device/tracks/1/file", None).await;
     let saved: Value = saved.json().await.expect("JSON");
     let copy = home.path().join("Downloads/Song.wav");
-    assert_eq!(saved["data"]["path"], copy.display().to_string());
+    assert_eq!(saved["data"]["path"], "Downloads/Song.wav");
     assert!(copy.is_file());
 
     let edit = page
@@ -359,4 +363,38 @@ async fn only_the_page_gets_in() {
         let headers = answer.expect("an answer").headers().clone();
         assert_eq!(headers.contains_key("access-control-allow-origin"), allowed);
     }
+}
+
+#[tokio::test]
+async fn an_open_port_stays_open() {
+    let home = home();
+    let page = Page::open(home.path()).await;
+    page.get("/device").await;
+    for _ in 0..3 {
+        page.device.listen_again();
+        // A new connection, as the page makes after a pause.
+        let request = reqwest::Client::new().get(format!("{}/device", page.base));
+        let answer = request.header("origin", ORIGIN).send().await;
+        assert_eq!(answer.expect("an answer").status(), StatusCode::OK);
+    }
+}
+
+#[tokio::test]
+async fn music_is_found_where_the_system_moved_it() {
+    let (home, server) = (home(), serve().await);
+    let before = home.path().join("before");
+    let page = Page::open(&before).await;
+    page.connect(&server).await;
+    page.synced().await;
+    drop(page);
+
+    let after = home.path().join("after");
+    std::fs::rename(&before, &after).expect("moved");
+    server.down.store(true, Ordering::Relaxed);
+    let page = Page::open(&after).await;
+    page.get("/api/auth/me").await;
+    assert_eq!(page.get("/device").await["data"]["folder"], "Music");
+    let address = format!("{}/api/v1/tracks/1/stream?ticket=device", page.base);
+    let song = page.http.get(address).send().await.expect("an answer");
+    assert_eq!(song.status(), StatusCode::OK);
 }

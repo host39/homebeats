@@ -28,7 +28,7 @@ tracing = { workspace = true }
 webpki-roots = { workspace = true }
 
 # Certificates the person installed, as for a server with a private authority.
-[target.'cfg(not(target_os = "android"))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 rustls-native-certs = "0.8.5"
 
 [dev-dependencies]

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Once};
 use std::time::Duration;
 
@@ -22,6 +22,7 @@ const HEALTH_TIMEOUT: Duration = Duration::from_secs(10);
 pub struct Device {
     pub http: reqwest::Client,
     state: PathBuf,
+    shown_from: Option<PathBuf>,
     choose_folder: Option<ChooseFolder>,
     keys: Arc<dyn KeyStore>,
     now: Mutex<Now>,
@@ -48,10 +49,15 @@ struct Job {
 
 impl Device {
     pub fn open(options: DeviceOptions, http: reqwest::Client) -> Result<Self, StartError> {
-        let settings = Settings::load(&options.state, options.folder)?;
+        let mut settings = Settings::load(&options.state, options.folder.clone())?;
+        if options.choose_folder.is_none() {
+            // iOS moves an app's files with each update.
+            settings.folder = options.folder;
+        }
         let device = Self {
             http,
             state: options.state,
+            shown_from: options.shown_from,
             choose_folder: options.choose_folder,
             keys: options.keys,
             now: Mutex::new(Now {
@@ -81,6 +87,9 @@ impl Device {
                 let opened = OfflineLibrary::open(self.state.join("library"), &account);
                 let opened = opened
                     .map_err(|error| DomainError::internal("device.library.open.failed", error))?;
+                if self.choose_folder.is_none() {
+                    opened.found_in(&now.settings.folder);
+                }
                 Some(Arc::new(opened))
             }
             None => None,
@@ -106,10 +115,17 @@ impl Device {
             server: now.settings.server.clone(),
             online: now.online,
             downloads: now.settings.downloads.clone(),
-            folder: now.settings.folder.display().to_string(),
+            folder: self.show(&now.settings.folder),
             folder_changeable: self.choose_folder.is_some(),
             sync: status.map_or_else(SyncResponse::default, |status| status.borrow().clone()),
         }
+    }
+
+    /// The path as people see it.
+    pub fn show(&self, path: &Path) -> String {
+        let from = self.shown_from.as_ref();
+        let shown = from.and_then(|from| path.strip_prefix(from).ok());
+        shown.unwrap_or(path).display().to_string()
     }
 
     pub fn server(&self) -> Option<String> {

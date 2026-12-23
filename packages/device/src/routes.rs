@@ -126,25 +126,28 @@ async fn forget_key(State(device): App) -> StatusCode {
 type Saving = State<(Arc<Device>, PathBuf)>;
 type Saved = Result<Json<DetailsResponse<SavedFileResponse>>, HttpError>;
 
-fn saved(path: &Path) -> Saved {
-    let path = path.display().to_string();
+fn saved(device: &Device, path: &Path) -> Saved {
+    let path = device.show(path);
     let data = SavedFileResponse { path };
     Ok(Json(DetailsResponse { data }))
 }
 
 async fn save_file(
-    State((_, downloads)): Saving,
+    State((device, downloads)): Saving,
     QueryParams(query): QueryParams<SaveFileQuery>,
     body: Body,
 ) -> Saved {
-    saved(&saving::save(&downloads, &query.name, body).await?)
+    saved(&device, &saving::save(&downloads, &query.name, body).await?)
 }
 
 async fn save_track(
     State((device, downloads)): Saving,
     PathParams(id): PathParams<String>,
 ) -> Saved {
-    saved(&saving::save_track(&device, &downloads, &id).await?)
+    saved(
+        &device,
+        &saving::save_track(&device, &downloads, &id).await?,
+    )
 }
 
 /// The page's address already holds a secret, and `forward` signs in with the session. The page

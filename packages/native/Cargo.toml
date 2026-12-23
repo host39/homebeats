@@ -11,7 +11,7 @@ license.workspace = true
 # API and the web build do not. One lock file keeps `tauri` and its plugins in step.
 [workspace]
 resolver = "3"
-members = [".", "../../apps/apk", "../../apps/dap"]
+members = [".", "../../apps/apk", "../../apps/dap", "../../apps/ios"]
 
 [workspace.package]
 version = "0.0.0"
@@ -67,6 +67,9 @@ tracing-subscriber = { workspace = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "2.0.0"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["protected"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-tokio-crypto-rust"] }

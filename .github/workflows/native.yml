@@ -7,6 +7,7 @@ on:
     paths:
       - "apps/apk/**"
       - "apps/dap/**"
+      - "apps/ios/**"
       - "packages/contracts/**"
       - "packages/device/**"
       - "packages/media/**"
@@ -22,6 +23,7 @@ on:
       - "apps/web/**"
       - "apps/apk/**"
       - "apps/dap/**"
+      - "apps/ios/**"
       - "packages/contracts/**"
       - "packages/device/**"
       - "packages/media/**"
@@ -252,3 +254,188 @@ jobs:
           tail -n 20 "$RUNNER_TEMP/emulator.log" || true
           timeout 20 adb logcat -d | grep -iE "homebeats|RustStdout|chromium|AndroidRuntime|MediaFocus" \
             | grep -vE "s_gl|AppsFilter|ShortcutService" | tail -n 200 || true
+
+  # The iPhone app, unsigned: AltStore signs it when it installs it (apps/ios/README.md). Xcode
+  # needs macOS, so this runs only on the default branch and on demand.
+  # Runs only while the Actions variable `IOS_BUILDS` is `true`.
+  ios:
+    name: iOS
+    if: vars.IOS_BUILDS == 'true' && github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # rustup ships with the runner, so no third-party action sets up Rust.
+      - name: Setup Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown,aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ios
+          workspaces: |
+            packages/native -> target
+            . -> target
+
+      # The cache holds these crates too, and Cargo compares only times: a cache that another run saved
+      # after this checkout would hide the changes.
+      - name: Build the repository's own crates again
+        run: touch packages/*/src/lib.rs
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Read the wasm-bindgen version
+        id: bindgen
+        run: echo "version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen CLI
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          bash packages/vault/scripts/build.sh
+
+      - name: Check the app (rustfmt, Clippy, tests)
+        if: runner.os == 'Linux'
+        run: make native-check
+
+      - name: Keep a key in the system's secret store
+        run: |
+          check=(cargo test --manifest-path packages/native/Cargo.toml -p homebeats-native -- --ignored)
+          if [ "$RUNNER_OS" = Linux ]; then
+            dbus-run-session -- bash -c \
+              'echo -n test | gnome-keyring-daemon --unlock --components=secrets && exec "$@"' _ "${check[@]}"
+          else
+            "${check[@]}"
+          fi
+
+      - name: Build the packages
+        run: pnpm --filter @homebeats/dap tauri build
+
+      - name: Start the app
+        run: bash scripts/smoke-desktop.sh ${{ matrix.program }}
+
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebeats-${{ matrix.system }}
+          path: |
+            packages/native/target/release/bundle/deb/*.deb
+            packages/native/target/release/bundle/appimage/*.AppImage
+            packages/native/target/release/bundle/dmg/*.dmg
+            packages/native/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: always
+      IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # rustup ships with the runner, so no third-party action sets up Rust.
+      - name: Setup Rust
+        run: rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown,aarch64-linux-android,x86_64-linux-android
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: android
+          workspaces: |
+            packages/native -> target
+            . -> target
+
+      # The cache holds these crates too, and Cargo compares only times: a cache that another run saved
+      # after this checkout would hide the changes.
+      - name: Build the repository's own crates again
+        run: touch packages/*/src/lib.rs
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Read the wasm-bindgen version
+        id: bindgen
+        run: echo "version=$(sed -n 's/^wasm-bindgen = "=\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+
+      - name: Install wasm-bindgen CLI
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: wasm-bindgen-cli@${{ steps.bindgen.outputs.version }}
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          bash packages/vault/scripts/build.sh
+
+      - name: Build the .ipa
+        run: make ipa
+
+      # AltStore signs the app when it installs it, so the file must be whole and unsigned.
+      - name: Check the .ipa
+        run: |
+          mkdir "$RUNNER_TEMP/ipa"
+          unzip -q apps/ios/gen/apple/build/arm64/Homebeats.ipa -d "$RUNNER_TEMP/ipa"
+          app="$RUNNER_TEMP/ipa/Payload/Homebeats.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.host39.homebeats
+          test "$(plutil -extract UIBackgroundModes.0 raw "$app/Info.plist")" = audio
+          test "$(lipo -archs "$app/Homebeats")" = arm64
+          test ! -e "$app/_CodeSignature"
+          test -f "$app/Assets.car"
+
+      - name: Keep the .ipa
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebeats-iOS
+          path: apps/ios/gen/apple/build/arm64/Homebeats.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Play music in the app
+        timeout-minutes: 40
+        run: |
+          pnpm --filter @homebeats/ios tauri ios build --debug --no-sign --ci --target aarch64-sim
+          node apps/ios/test/simulator.mjs apps/ios/gen/apple/build/arm64-sim/Homebeats.app
+
+      - name: Keep the simulator's screen
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-screen
+          path: ios-screen.png
+          if-no-files-found: ignore
+          retention-days: 14

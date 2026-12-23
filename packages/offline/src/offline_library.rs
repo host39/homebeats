@@ -60,6 +60,11 @@ impl OfflineLibrary {
         self.index.lock().unwrap_or_else(|held| held.into_inner())
     }
 
+    /// The copies are in `folder` now, without a move by this library.
+    pub fn found_in(&self, folder: &Path) {
+        self.index().folder = folder.to_owned();
+    }
+
     pub fn status(&self) -> watch::Receiver<SyncResponse> {
         self.status.subscribe()
     }

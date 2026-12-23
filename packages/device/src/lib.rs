@@ -8,6 +8,7 @@ mod address;
 mod catalog;
 mod device;
 mod keys;
+mod loopback;
 mod offline;
 mod proxy;
 mod routes;
@@ -25,9 +26,10 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use tokio::net::TcpListener;
+use tokio::sync::Notify;
 
 use crate::device::Device;
+use crate::loopback::Loopback;
 
 pub use crate::keys::KeyStore;
 
@@ -46,6 +48,8 @@ pub struct DeviceOptions {
     pub keys: Arc<dyn KeyStore>,
     /// Origins of the app's page, as `tauri://localhost`.
     pub origins: Vec<String>,
+    /// The folder that people see as the app's own. Its files are shown without the way to it.
+    pub shown_from: Option<PathBuf>,
     /// `None` where the app has only one place for files.
     pub choose_folder: Option<ChooseFolder>,
 }
@@ -62,19 +66,32 @@ pub enum StartError {
     Random(getrandom::Error),
 }
 
-/// Starts to answer on this machine only, and answers the base address for the page. Must run
-/// inside a Tokio runtime.
+pub struct Running {
+    /// The base address for the page.
+    pub address: String,
+    listen_again: Arc<Notify>,
+}
+
+impl Running {
+    /// For systems that close the port of a sleeping app, once it is awake.
+    pub fn listen_again(&self) {
+        self.listen_again.notify_one();
+    }
+}
+
+/// Starts to answer on this machine only. Must run inside a Tokio runtime.
 ///
 /// Other programs on the device can reach the port too, so the address holds a secret.
-pub async fn start(options: DeviceOptions) -> Result<String, StartError> {
+pub async fn start(options: DeviceOptions) -> Result<Running, StartError> {
     let (origins, downloads) = (options.origins.clone(), options.downloads.clone());
     let device = Arc::new(Device::open(options, tls::client()?)?);
     let mut secret = [0; 32];
     getrandom::fill(&mut secret).map_err(StartError::Random)?;
     let secret: String = secret.iter().map(|byte| format!("{byte:02x}")).collect();
 
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
-    let address = format!("http://{}/{secret}", listener.local_addr()?);
+    let listen_again = Arc::new(Notify::new());
+    let listener = Loopback::open(listen_again.clone()).await?;
+    let address = format!("http://{}/{secret}", listener.address());
     let router = routes::router(device.clone(), &secret, origins, downloads);
     tokio::spawn(async move {
         if let Err(error) = axum::serve(listener, router).await {
@@ -82,5 +99,8 @@ pub async fn start(options: DeviceOptions) -> Result<String, StartError> {
         }
     });
     tokio::spawn(async move { device.keep_synced().await });
-    Ok(address)
+    Ok(Running {
+        address,
+        listen_again,
+    })
 }
