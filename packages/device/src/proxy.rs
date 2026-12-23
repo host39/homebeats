@@ -13,7 +13,8 @@ use axum::http::header::{
 use axum::http::{HeaderMap, HeaderName, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use homebeats_core::DomainError;
-use homebeats_middleware::{HttpError, REQUEST_ID_HEADER};
+use homebeats_middleware::{HttpError, PathParams, REQUEST_ID_HEADER};
+use homebeats_offline::OfflineLibrary;
 use serde_json::Value;
 use tokio::time::timeout;
 use tower::ServiceExt;
@@ -216,12 +217,27 @@ async fn answer(device: &Device, request: Request) -> Result<Response, HttpError
     let Some(path) = request.uri().path().strip_prefix(V1) else {
         return Err(offline());
     };
-    let (path, target) = (path.to_owned(), target(request.uri()).0);
+    read(library, path, request.uri()).await
+}
+
+/// Answers a reading route of the server at `path` with what is on this device.
+async fn read(library: Arc<OfflineLibrary>, path: &str, uri: &Uri) -> Result<Response, HttpError> {
+    let target = target(uri).0;
     let query = target.split_once('?').map(|(_, query)| query);
-    let uri = query.map_or_else(|| path.clone(), |query| format!("{path}?{query}"));
+    let uri = query.map_or_else(|| path.to_owned(), |query| format!("{path}?{query}"));
     let request = Request::get(uri).body(Body::empty());
     let request =
         request.map_err(|error| DomainError::internal("device.request.invalid", error))?;
     let answer = offline::router(library).oneshot(request).await;
     Ok(answer.into_response())
+}
+
+/// The library as it is on this device, also while the server is in reach.
+pub async fn downloaded(
+    State(device): State<Arc<Device>>,
+    PathParams(path): PathParams<String>,
+    request: Request,
+) -> Result<Response, HttpError> {
+    let library = device.library().ok_or_else(offline)?;
+    read(library, &format!("/{path}"), request.uri()).await
 }

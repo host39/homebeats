@@ -2,6 +2,10 @@
 
 export type TrackResponse = { id: string, albumId: string, artistId: string, title: string, artist: string, album: string, albumArtist: string, genre: string | null, year: number | null, trackNumber: number | null, discNumber: number | null, durationMs: number, contentType: string, bitrateKbps: number | null, sampleRate: number | null, channels: number | null, 
 /**
+ * Bits of each sample, for lossless files.
+ */
+bitDepth: number | null, 
+/**
  * Bytes of the file.
  */
 size: number, 

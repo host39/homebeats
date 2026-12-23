@@ -12,8 +12,8 @@ use uuid::Uuid;
 use crate::domains::library::{
     Album, AlbumQuery, Artist, ArtistQuery, Artwork, AudioFile, AudioFormat, AudioProperties,
     ChangeCursor, EditService, Folder, Genre, IndexedFile, LibraryChanges, LibraryRepository,
-    LibraryService, LibrarySummary, MusicStore, ScanService, StagedUpload, StoredFile, TagChanges,
-    Track, TrackPath, TrackQuery, TrackTags, UploadOutcome, UploadService,
+    LibraryService, LibrarySummary, Lyrics, LyricsMatch, MusicStore, ScanService, StagedUpload,
+    StoredFile, TagChanges, Track, TrackPath, TrackQuery, TrackTags, UploadOutcome, UploadService,
 };
 use crate::shared::errors::{DomainError, DomainResult};
 use crate::shared::types::{Actor, PaginatedResult, UserId};
@@ -47,6 +47,7 @@ pub fn audio(title: &str) -> AudioFile {
             bitrate_kbps: None,
             sample_rate: None,
             channels: None,
+            bit_depth: None,
         },
         fingerprint: title.to_owned(),
         size: 100,
@@ -58,30 +59,42 @@ pub fn audio(title: &str) -> AudioFile {
 type Files = Arc<StateMutex<BTreeMap<String, Option<AudioFile>>>>;
 
 #[derive(Default)]
-pub struct MemoryStore(Files);
+pub struct MemoryStore {
+    files: Files,
+    lyrics: StateMutex<BTreeMap<String, String>>,
+}
 
 impl MemoryStore {
     pub fn put(&self, path: &str, file: AudioFile) {
-        self.0.lock().unwrap().insert(path.to_owned(), Some(file));
+        self.files
+            .lock()
+            .unwrap()
+            .insert(path.to_owned(), Some(file));
     }
 
     pub fn put_unreadable(&self, path: &str) {
-        self.0.lock().unwrap().insert(path.to_owned(), None);
+        self.files.lock().unwrap().insert(path.to_owned(), None);
+    }
+
+    pub fn put_lyrics(&self, path: &str, text: &str) {
+        let mut lyrics = self.lyrics.lock().unwrap();
+        lyrics.insert(path.to_owned(), text.to_owned());
     }
 
     pub fn remove(&self, path: &str) {
-        self.0.lock().unwrap().remove(path);
+        self.files.lock().unwrap().remove(path);
     }
 
     pub fn paths(&self) -> Vec<String> {
-        self.0.lock().unwrap().keys().cloned().collect()
+        self.files.lock().unwrap().keys().cloned().collect()
     }
 }
 
 #[async_trait]
 impl MusicStore for MemoryStore {
     async fn list(&self) -> DomainResult<Vec<StoredFile>> {
-        let files = self.0.lock().unwrap();
+        let files = self.files.lock().unwrap();
+        let lyrics = self.lyrics.lock().unwrap();
         files
             .iter()
             .map(|(path, file)| {
@@ -89,13 +102,14 @@ impl MusicStore for MemoryStore {
                     path: TrackPath::new(path)?,
                     size: file.as_ref().map_or(0, |file| file.size),
                     modified_at: Timestamp::UNIX_EPOCH,
+                    lyrics_modified_at: lyrics.get(path).map(|_| Timestamp::UNIX_EPOCH),
                 })
             })
             .collect()
     }
 
     async fn read(&self, path: &TrackPath) -> DomainResult<AudioFile> {
-        match self.0.lock().unwrap().get(path.as_str()) {
+        match self.files.lock().unwrap().get(path.as_str()) {
             Some(Some(file)) => Ok(file.clone()),
             Some(None) => Err(DomainError::validation("This is no readable music.")),
             None => Err(DomainError::internal("testing.file.missing", "missing")),
@@ -103,7 +117,7 @@ impl MusicStore for MemoryStore {
     }
 
     async fn exists(&self, path: &TrackPath) -> DomainResult<bool> {
-        Ok(self.0.lock().unwrap().contains_key(path.as_str()))
+        Ok(self.files.lock().unwrap().contains_key(path.as_str()))
     }
 
     async fn delete(&self, path: &TrackPath) -> DomainResult<()> {
@@ -111,8 +125,8 @@ impl MusicStore for MemoryStore {
         Ok(())
     }
 
-    async fn read_lyrics(&self, _path: &TrackPath) -> DomainResult<Option<String>> {
-        Ok(None)
+    async fn read_lyrics(&self, path: &TrackPath) -> DomainResult<Option<String>> {
+        Ok(self.lyrics.lock().unwrap().get(path.as_str()).cloned())
     }
 
     async fn write_lyrics(&self, _path: &TrackPath, _text: &str) -> DomainResult<()> {
@@ -145,7 +159,7 @@ impl MusicStore for MemoryStore {
     async fn stage(&self) -> DomainResult<Box<dyn StagedUpload>> {
         Ok(Box::new(MemoryUpload {
             file: audio("Staged"),
-            files: Arc::clone(&self.0),
+            files: Arc::clone(&self.files),
         }))
     }
 }
@@ -182,6 +196,7 @@ impl StagedUpload for MemoryUpload {
 #[derive(Default)]
 pub struct MemoryLibrary {
     tracks: StateMutex<BTreeMap<Uuid, (Track, bool)>>,
+    lyrics: StateMutex<BTreeMap<Uuid, (String, Option<Timestamp>)>>,
     saves_fail: AtomicBool,
 }
 
@@ -190,8 +205,14 @@ impl MemoryLibrary {
         self.saves_fail.store(true, Ordering::Relaxed);
     }
 
+    pub fn words(&self) -> Vec<String> {
+        let lyrics = self.lyrics.lock().unwrap();
+        lyrics.values().map(|(words, _)| words.clone()).collect()
+    }
+
     fn indexed(&self, keep: impl Fn(&Track) -> bool) -> Vec<IndexedFile> {
         let tracks = self.tracks.lock().unwrap();
+        let lyrics = self.lyrics.lock().unwrap();
         tracks
             .values()
             .filter(|(track, _)| keep(track))
@@ -200,6 +221,7 @@ impl MemoryLibrary {
                 path: track.path.clone(),
                 size: track.size,
                 modified_at: track.modified_at,
+                lyrics_modified_at: lyrics.get(&track.id).and_then(|(_, time)| *time),
                 fingerprint: track.fingerprint.clone(),
                 added_at: track.added_at,
                 uploaded_by: track.uploaded_by,
@@ -285,6 +307,14 @@ impl LibraryRepository for MemoryLibrary {
         Ok(Vec::new())
     }
 
+    async fn folders_named(&self, _terms: &[String], _limit: u32) -> DomainResult<Vec<Folder>> {
+        Ok(Vec::new())
+    }
+
+    async fn lyrics_with(&self, _phrase: &str, _limit: u32) -> DomainResult<Vec<LyricsMatch>> {
+        Ok(Vec::new())
+    }
+
     async fn files(&self) -> DomainResult<Vec<IndexedFile>> {
         Ok(self.indexed(|_| true))
     }
@@ -306,7 +336,14 @@ impl LibraryRepository for MemoryLibrary {
         Ok(track.clone())
     }
 
-    async fn touch(&self, _id: Uuid) -> DomainResult<()> {
+    async fn save_lyrics(
+        &self,
+        id: Uuid,
+        lyrics: Option<&Lyrics>,
+        modified_at: Option<Timestamp>,
+    ) -> DomainResult<()> {
+        let words = lyrics.map(Lyrics::words).unwrap_or_default();
+        self.lyrics.lock().unwrap().insert(id, (words, modified_at));
         Ok(())
     }
 
@@ -390,7 +427,7 @@ impl Fixture {
         let uploads = self.upload_service();
         let upload = MemoryUpload {
             file,
-            files: Arc::clone(&self.store.0),
+            files: Arc::clone(&self.store.files),
         };
         uploads.finish(actor, Box::new(upload), file_name).await
     }

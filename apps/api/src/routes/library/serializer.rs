@@ -1,8 +1,8 @@
 use homebeats_contracts::{
     AlbumResponse, ArtistResponse, ChangesResponse, EditedTracksResponse, FailedEditResponse,
     FolderResponse, GenreResponse, LibraryResponse, ListResponse, LyricLineResponse,
-    LyricsResponse, LyricsSuggestionResponse, ReleaseSuggestionResponse, ScanResponse,
-    SearchResponse, TagSuggestionResponse, TrackResponse,
+    LyricsMatchResponse, LyricsResponse, LyricsSuggestionResponse, ReleaseSuggestionResponse,
+    ScanResponse, SearchResponse, TagSuggestionResponse, TrackResponse,
 };
 use homebeats_core::{
     Actor, Album, Artist, EditOutcome, Folder, Genre, LibraryChanges, LibrarySummary, Lyrics,
@@ -109,6 +109,12 @@ pub fn library(
         track_count: summary.track_count,
         duration_ms: summary.duration_ms,
         size: summary.size,
+        years: summary.years,
+        formats: summary
+            .formats
+            .into_iter()
+            .map(|format| format.extension().to_owned())
+            .collect(),
         scan: scan(status),
         imports_available,
     }
@@ -132,6 +138,7 @@ pub fn artist(artist: Artist) -> ArtistResponse {
         id: artist.id.to_string(),
         name: artist.name,
         album_count: artist.album_count,
+        track_count: artist.track_count,
     }
 }
 
@@ -168,6 +175,7 @@ pub fn track(actor: Actor, track: Track) -> TrackResponse {
         bitrate_kbps: track.properties.bitrate_kbps,
         sample_rate: track.properties.sample_rate,
         channels: track.properties.channels,
+        bit_depth: track.properties.bit_depth,
         size: track.size,
         path: track.path.to_string(),
         added_at: time(track.added_at),
@@ -213,6 +221,15 @@ pub fn search(actor: Actor, results: SearchResults) -> SearchResponse {
             .tracks
             .into_iter()
             .map(|found| track(actor, found))
+            .collect(),
+        folders: results.folders.into_iter().map(folder).collect(),
+        lyrics: results
+            .lyrics
+            .into_iter()
+            .map(|found| LyricsMatchResponse {
+                track: track(actor, found.track),
+                line: found.line,
+            })
             .collect(),
     }
 }

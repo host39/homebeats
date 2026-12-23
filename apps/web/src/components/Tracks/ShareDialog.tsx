@@ -5,6 +5,7 @@ import Button from "@web/components/Button/Button";
 import { Dialog } from "@web/components/Dialog/Dialog";
 import { Choice } from "@web/components/Form/Choice";
 import { CopyLink } from "@web/components/Form/CopyLink";
+import { Switch } from "@web/components/Form/Switch";
 import { Tabs } from "@web/components/Menu/Tabs";
 import { day, fileFormat, fileName, fileSize } from "@web/format";
 import { useServer } from "@web/hooks/useDevice";
@@ -57,12 +58,13 @@ export const ShareDialog: FC<ShareDialogProps> = ({ kind, id, name, track, onClo
   );
 };
 
-/** A link that plays and downloads the music without an account. */
+/** A link that plays the music without an account. */
 const ShareLink: FC<{ kind: ShareKind; id: string }> = ({ kind, id }) => {
   const [days, setDays] = useState<`${keyof typeof DAYS}`>("7");
+  const [downloadable, setDownloadable] = useState(false);
   const server = useServer();
   const share = useMutate(
-    () => createShare({ kind, subjectId: id, days: Number(days) }),
+    () => createShare({ kind, subjectId: id, days: Number(days), downloadable }),
     ["shares"]
   );
   if (share.data) {
@@ -78,11 +80,11 @@ const ShareLink: FC<{ kind: ShareKind; id: string }> = ({ kind, id }) => {
   return (
     <>
       <p className="text-muted">
-        Anyone with the link can play and download this without an account. Share only what you may
-        share.
+        Anyone with the link can play this without an account. Share only what you may share.
       </p>
       <p className="field-label mt-4 mb-1.5">The Link Works For</p>
       <Choice label="The link works for" options={DAYS} value={days} onChange={setDays} />
+      <Switch label="Allow Download" checked={downloadable} onChange={setDownloadable} />
       <div className="mt-5 flex justify-end">
         <Button
           variant="primary"

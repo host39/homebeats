@@ -11,8 +11,8 @@ use crate::shared::types::{PaginationOptions, UserId};
 
 pub const MAX_SHARE_DAYS: u16 = 30;
 
-/// Links to one track, album, or playlist. Whoever has a link can play and download what it
-/// opens, and nothing else, until it ends or its owner deletes it.
+/// Links to one track, album, or playlist. Whoever has a link can play what it opens, download
+/// it when the owner allowed that, and nothing else, until it ends or its owner deletes it.
 pub struct ShareService {
     shares: Arc<dyn ShareRepository>,
     links: Arc<dyn ShareLinks>,
@@ -45,6 +45,7 @@ impl ShareService {
         owner: UserId,
         subject: ShareSubject,
         days: u16,
+        downloadable: bool,
     ) -> DomainResult<Share> {
         if !(1..=MAX_SHARE_DAYS).contains(&days) {
             let message = format!("A link lasts 1 to {MAX_SHARE_DAYS} days.");
@@ -66,6 +67,7 @@ impl ShareService {
                 owner,
                 subject,
                 name,
+                downloadable,
                 created_at,
                 expires_at: created_at + SignedDuration::from_hours(24 * i64::from(days)),
             })

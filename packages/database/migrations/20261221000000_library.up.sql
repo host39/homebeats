@@ -30,12 +30,15 @@ CREATE TABLE tracks (
   added_at      timestamptz NOT NULL,
   modified_at   timestamptz NOT NULL,
   missing_since timestamptz,
+  -- The time of the lyrics file beside the track, which a scan compares.
+  lyrics_modified_at timestamptz,
   duration_ms   bigint      NOT NULL,
   size          bigint      NOT NULL,
   revision      bigint      NOT NULL UNIQUE,
   bitrate_kbps  integer,
   sample_rate   integer,
   channels      integer,
+  bit_depth     integer,
   year          integer,
   track_number  integer,
   disc_number   integer,
@@ -54,7 +57,10 @@ CREATE TABLE tracks (
   artist        text,
   album         text,
   album_artist  text,
-  genre         text
+  genre         text,
+  -- Words only, one line each, and the same lines folded for searching.
+  lyrics        text,
+  lyrics_text   text
 );
 
 CREATE INDEX tracks_album_id_idx ON tracks (album_id);

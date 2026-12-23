@@ -21,6 +21,8 @@ pub struct CreateShareRequest {
     pub subject_id: String,
     /// How long the link works, up to 30 days.
     pub days: u16,
+    /// Whether the link also saves the files, or only plays them.
+    pub downloadable: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
@@ -31,6 +33,7 @@ pub struct ShareResponse {
     pub kind: ShareKind,
     pub subject_id: String,
     pub name: String,
+    pub downloadable: bool,
     /// The secret part of the link: the page is `/shared/{token}`.
     pub token: String,
     pub created_at: String,
@@ -44,6 +47,7 @@ pub struct ShareResponse {
 pub struct SharedMusicResponse {
     pub kind: ShareKind,
     pub name: String,
+    pub downloadable: bool,
     pub expires_at: String,
     pub tracks: Vec<SharedTrackResponse>,
 }

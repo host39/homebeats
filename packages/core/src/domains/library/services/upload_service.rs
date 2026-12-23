@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
-use crate::domains::library::entities::{AudioFile, Track, TrackPath};
+use crate::domains::library::entities::{AudioFile, Lyrics, Track, TrackPath};
 use crate::domains::library::repositories::{LibraryRepository, MusicStore, StagedUpload};
 use crate::shared::errors::{DomainError, DomainResult};
 use crate::shared::types::Actor;
@@ -75,10 +75,17 @@ impl UploadService {
             Some(actor.user_id),
         );
         match self.library.save(&track).await {
-            Ok(track) => Ok(UploadOutcome {
-                track,
-                created: true,
-            }),
+            Ok(track) => {
+                let text = self.store.read_lyrics(&path).await?;
+                if let Some(lyrics) = text.and_then(|text| Lyrics::parse(&text).ok()) {
+                    let saved = self.library.save_lyrics(track.id, Some(&lyrics), None);
+                    saved.await?;
+                }
+                Ok(UploadOutcome {
+                    track,
+                    created: true,
+                })
+            }
             Err(error) => {
                 // Without the index entry the client retries, so the file must not stay.
                 self.store.delete(&path).await?;

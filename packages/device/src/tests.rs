@@ -200,6 +200,9 @@ async fn music_plays_on_without_the_server() {
     let page = Page::open(home.path()).await;
     page.connect(&server).await;
     page.synced().await;
+    for path in ["/device/library/tracks?format=wav", "/device/tracks"] {
+        assert_eq!(page.get(path).await["total"], 1, "{path}, also when online");
+    }
     let copy = home.path().join("Music/Band/First/Song.wav");
     std::fs::remove_file(&copy).expect("deleted");
     let page = Page::open(home.path()).await;
@@ -227,6 +230,8 @@ async fn music_plays_on_without_the_server() {
     assert_eq!(lyrics["data"]["lines"][0]["startMs"], 1000);
     let found = page.get("/api/v1/search?query=band").await;
     assert_eq!(found["data"]["albums"][0]["trackCount"], 1);
+    let found = page.get("/api/v1/search?query=LA").await;
+    assert_eq!(found["data"]["lyrics"][0]["line"], "La");
 
     let path = "/api/v1/tracks/1/stream?ticket=device";
     let request = page.http.get(format!("{}{path}", page.base));

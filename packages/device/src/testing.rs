@@ -24,6 +24,7 @@ pub fn track(id: &str, title: &str, artist: &str, album: &str) -> TrackResponse 
         bitrate_kbps: None,
         sample_rate: None,
         channels: None,
+        bit_depth: None,
         size: 0,
         path: format!("music/{album}/{title}.wav"),
         added_at: "2026-01-01T00:00:00Z".to_owned(),

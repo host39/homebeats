@@ -1,5 +1,6 @@
 //! Answers the server's reading routes from the device, with what plays without a connection.
 
+use std::fs;
 use std::sync::Arc;
 
 use axum::extract::State;
@@ -10,13 +11,14 @@ use axum::{Json, Router};
 use homebeats_contracts::{
     AlbumResponse, ArtistResponse, ArtworkQuery, DetailsResponse, FolderResponse, LibraryResponse,
     ListAlbumsQuery, ListArtistsQuery, ListFoldersQuery, ListResponse, ListTracksQuery,
-    LyricLineResponse, LyricsResponse, PlaylistEntryResponse, PlaylistResponse, ScanResponse,
-    SearchQuery, SearchResponse, TrackResponse,
+    LyricLineResponse, LyricsMatchResponse, LyricsResponse, PlaylistEntryResponse,
+    PlaylistResponse, ScanResponse, SearchQuery, SearchResponse, TrackOrder, TrackResponse,
 };
-use homebeats_core::{DEFAULT_PAGE_SIZE, DomainError, Lyrics};
+use homebeats_core::{DEFAULT_PAGE_SIZE, DomainError, Lyrics, fold};
 use homebeats_media::{read_artwork, thumbnail};
 use homebeats_middleware::{HttpError, PathParams, QueryParams};
 use homebeats_offline::{OfflineLibrary, StoredPlaylist};
+use tokio::task::spawn_blocking;
 
 use crate::catalog::Catalog;
 
@@ -84,6 +86,8 @@ async fn summary(State(library): Library) -> Json<DetailsResponse<LibraryRespons
         track_count: tracks.len() as u64,
         duration_ms: tracks.iter().map(|track| track.duration_ms).sum(),
         size: tracks.iter().map(|track| track.size).sum(),
+        years: catalog.years(),
+        formats: catalog.formats(),
         scan: ScanResponse {
             running: false,
             finished_at: None,
@@ -156,8 +160,28 @@ async fn search(
     QueryParams(query): QueryParams<SearchQuery>,
 ) -> Json<DetailsResponse<SearchResponse>> {
     let limit = query.limit.unwrap_or(DEFAULT_SEARCH_LIMIT) as usize;
-    let data = catalog(&library).search(&query.query, limit);
+    let mut data = catalog(&library).search(&query.query, limit);
+    let phrase = fold(&query.query);
+    let found = spawn_blocking(move || lyrics_with(&library, &phrase, limit));
+    data.lyrics = found.await.unwrap_or_default();
     Json(DetailsResponse { data })
+}
+
+/// Tracks whose lyrics file here holds the folded `phrase` within one line.
+fn lyrics_with(library: &OfflineLibrary, phrase: &str, limit: usize) -> Vec<LyricsMatchResponse> {
+    let tracks = catalog(library).tracks(&ListTracksQuery {
+        order: TrackOrder::Title,
+        ..ListTracksQuery::default()
+    });
+    let matches = tracks.into_iter().filter_map(|track| {
+        let file = library.file(&track.id)?.with_extension("lrc");
+        let lyrics = Lyrics::parse(&fs::read_to_string(file).ok()?).ok()?;
+        let mut lines = lyrics.lines().iter();
+        let line = lines.find(|line| fold(&line.text).contains(phrase))?;
+        let line = line.text.clone();
+        Some(LyricsMatchResponse { track, line })
+    });
+    matches.take(limit).collect()
 }
 
 /// The playlist with the tracks that are here.

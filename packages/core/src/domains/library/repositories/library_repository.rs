@@ -5,7 +5,8 @@ use jiff::Timestamp;
 use uuid::Uuid;
 
 use crate::domains::library::entities::{
-    Album, Artist, ChangeCursor, Folder, Genre, LibraryChanges, LibrarySummary, Track, TrackPath,
+    Album, Artist, AudioFormat, ChangeCursor, Folder, Genre, LibraryChanges, LibrarySummary,
+    Lyrics, LyricsMatch, Track, TrackPath,
 };
 use crate::shared::errors::DomainResult;
 use crate::shared::types::{PaginatedResult, PaginationOptions, UserId};
@@ -61,6 +62,7 @@ pub struct TrackQuery {
     pub years: Option<(u16, u16)>,
     /// Tracks directly in this folder; an empty path is the music folder itself.
     pub folder: Option<String>,
+    pub format: Option<AudioFormat>,
     pub sort: TrackSort,
     pub page: PaginationOptions,
 }
@@ -72,6 +74,8 @@ pub struct IndexedFile {
     pub path: TrackPath,
     pub size: u64,
     pub modified_at: Timestamp,
+    /// The time of the lyrics file at the last scan.
+    pub lyrics_modified_at: Option<Timestamp>,
     pub fingerprint: String,
     pub added_at: Timestamp,
     pub uploaded_by: Option<UserId>,
@@ -102,14 +106,24 @@ pub trait LibraryRepository: Send + Sync {
     /// The folders directly below `parent`; an empty path is the music folder itself.
     async fn folders(&self, parent: &str) -> DomainResult<Vec<Folder>>;
 
+    async fn folders_named(&self, terms: &[String], limit: u32) -> DomainResult<Vec<Folder>>;
+    /// Tracks with a line of lyrics that contains the folded `phrase`.
+    async fn lyrics_with(&self, phrase: &str, limit: u32) -> DomainResult<Vec<LyricsMatch>>;
+
     async fn files(&self) -> DomainResult<Vec<IndexedFile>>;
     async fn file(&self, path: &TrackPath) -> DomainResult<Option<IndexedFile>>;
     async fn files_like(&self, fingerprint: &str) -> DomainResult<Vec<IndexedFile>>;
     /// Adds or replaces the track, along with the album and artists its tags name. The ids in
     /// `track` other than its own are ignored; the result carries the real ones.
     async fn save(&self, track: &Track) -> DomainResult<Track>;
-    /// Tells clients that something beside the track's file changed, such as its lyrics.
-    async fn touch(&self, id: Uuid) -> DomainResult<()>;
+    /// Keeps the words for searching, with the time of the lyrics file, and tells clients that
+    /// the lyrics changed.
+    async fn save_lyrics(
+        &self,
+        id: Uuid,
+        lyrics: Option<&Lyrics>,
+        modified_at: Option<Timestamp>,
+    ) -> DomainResult<()>;
     async fn mark_missing(&self, id: Uuid) -> DomainResult<()>;
     async fn delete(&self, id: Uuid) -> DomainResult<()>;
 }

@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
-use crate::domains::library::entities::{Track, TrackPath};
+use crate::domains::library::entities::{Lyrics, Track, TrackPath};
 use crate::domains::library::repositories::{
     IndexedFile, LibraryRepository, MusicStore, StoredFile,
 };
@@ -147,6 +147,12 @@ impl ScanService {
         if entry.as_ref().is_some_and(|entry| unchanged(entry, file)) {
             return Ok(Change::None);
         }
+        if let Some(entry) = &entry
+            && same_audio(entry, file)
+        {
+            self.index_lyrics(entry.id, file).await?;
+            return Ok(Change::Updated);
+        }
         let audio = match self.store.read(&file.path).await {
             Ok(audio) => audio,
             Err(DomainError::Validation { .. }) => return Ok(Change::Unreadable),
@@ -167,7 +173,16 @@ impl ScanService {
         };
         let track = Track::indexed(id, file.path.clone(), audio, added_at, uploaded_by);
         self.library.save(&track).await?;
+        self.index_lyrics(id, file).await?;
         Ok(change)
+    }
+
+    async fn index_lyrics(&self, id: Uuid, file: &StoredFile) -> DomainResult<()> {
+        let text = self.store.read_lyrics(&file.path).await?;
+        let lyrics = text.and_then(|text| Lyrics::parse(&text).ok());
+        self.library
+            .save_lyrics(id, lyrics.as_ref(), file.lyrics_modified_at)
+            .await
     }
 
     /// Marks a track whose file is gone, unless the file came back or moved meanwhile.
@@ -185,6 +200,10 @@ impl ScanService {
 }
 
 fn unchanged(entry: &IndexedFile, file: &StoredFile) -> bool {
+    same_audio(entry, file) && entry.lyrics_modified_at == file.lyrics_modified_at
+}
+
+fn same_audio(entry: &IndexedFile, file: &StoredFile) -> bool {
     !entry.missing && entry.size == file.size && entry.modified_at == file.modified_at
 }
 
@@ -260,6 +279,20 @@ mod tests {
         assert_eq!(report, ScanReport::default(), "nothing changed since");
         assert!(!scans.status().running);
         assert!(scans.status().finished_at.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_new_lyrics_file_is_read_once() {
+        let fixture = Fixture::new();
+        let scans = fixture.scan_service();
+        fixture.store.put("a.mp3", audio("One"));
+        scans.scan().await.expect("scanned");
+        fixture.store.put_lyrics("a.mp3", "[00:01]La la");
+        let report = scans.scan().await.expect("scanned").expect("ran");
+        assert_eq!(report.updated, 1);
+        assert_eq!(fixture.library.words(), ["La la"]);
+        let report = scans.scan().await.expect("scanned").expect("ran");
+        assert_eq!(report, ScanReport::default());
     }
 
     #[tokio::test]

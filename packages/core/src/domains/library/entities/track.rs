@@ -1,7 +1,10 @@
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use uuid::Uuid;
 
-use crate::domains::library::entities::audio::{AudioFile, AudioProperties};
+use crate::domains::library::entities::audio::{AudioFile, AudioFormat, AudioProperties};
+use crate::domains::library::entities::search_text::fold;
 use crate::domains::library::entities::track_path::TrackPath;
 use crate::shared::types::{Actor, UserId};
 
@@ -113,6 +116,8 @@ pub struct Artist {
     pub id: Uuid,
     pub name: String,
     pub album_count: u64,
+    /// Tracks on the artist's own albums.
+    pub track_count: u64,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -131,13 +136,52 @@ pub struct Folder {
     pub track_count: u64,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+/// A track whose lyrics hold the words of a search, and the line they are in.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LyricsMatch {
+    pub track: Track,
+    pub line: String,
+}
+
+/// Folders whose own name contains every word, by name, from the track count of each folder that
+/// holds tracks.
+pub fn folders_named<'a>(
+    counts: impl IntoIterator<Item = (&'a str, u64)>,
+    terms: &[String],
+    limit: usize,
+) -> Vec<Folder> {
+    let mut folders: BTreeMap<(String, &str), u64> = BTreeMap::new();
+    for (folder, count) in counts {
+        let ends = folder.match_indices('/').map(|(end, _)| end);
+        for end in ends.chain([folder.len()]) {
+            let path = &folder[..end];
+            let name = fold(path.rsplit('/').next().unwrap_or(path));
+            if !name.is_empty() && terms.iter().all(|term| name.contains(term)) {
+                *folders.entry((name, path)).or_default() += count;
+            }
+        }
+    }
+    let named = folders.into_iter().take(limit);
+    named
+        .map(|((_, path), track_count)| Folder {
+            name: path.rsplit('/').next().unwrap_or(path).to_owned(),
+            path: path.to_owned(),
+            track_count,
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct LibrarySummary {
     pub artist_count: u64,
     pub album_count: u64,
     pub track_count: u64,
     pub duration_ms: u64,
     pub size: u64,
+    /// Years of the albums, newest first.
+    pub years: Vec<u16>,
+    /// Formats of the tracks, by extension.
+    pub formats: Vec<AudioFormat>,
 }
 
 #[cfg(test)]
@@ -158,5 +202,29 @@ mod tests {
         };
         assert_eq!(tags.artist_name(), "Guest");
         assert_eq!(tags.album_artist_name(), VARIOUS_ARTISTS);
+    }
+
+    #[test]
+    fn finds_folders_by_their_own_name() {
+        let counts = [
+            ("Björk/Live", 2),
+            ("Björk", 1),
+            ("Other/Live at Home", 4),
+            ("", 9),
+        ];
+        let find = |term: &str, limit| {
+            let folders = folders_named(counts, &[term.to_owned()], limit);
+            let found = folders.into_iter();
+            found
+                .map(|folder| (folder.path, folder.track_count))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(find("bjork", 9), [("Björk".to_owned(), 3)]);
+        let live = [
+            ("Björk/Live".to_owned(), 2),
+            ("Other/Live at Home".to_owned(), 4),
+        ];
+        assert_eq!(find("live", 9), live);
+        assert_eq!(find("live", 1), live[..1]);
     }
 }

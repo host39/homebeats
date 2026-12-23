@@ -14,7 +14,7 @@ pub use crate::domains::library::entities::lyrics::{LyricLine, Lyrics, MAX_LYRIC
 pub use crate::domains::library::entities::search_text::{fold, search_terms};
 pub use crate::domains::library::entities::tag_changes::TagChanges;
 pub use crate::domains::library::entities::track::{
-    Album, Artist, Folder, Genre, LibrarySummary, Track, TrackTags, UNKNOWN_ALBUM, UNKNOWN_ARTIST,
-    VARIOUS_ARTISTS,
+    Album, Artist, Folder, Genre, LibrarySummary, LyricsMatch, Track, TrackTags, UNKNOWN_ALBUM,
+    UNKNOWN_ARTIST, VARIOUS_ARTISTS, folders_named,
 };
 pub use crate::domains::library::entities::track_path::TrackPath;

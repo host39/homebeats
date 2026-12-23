@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -159,6 +160,8 @@ fn list(root: &Path) -> io::Result<Vec<StoredFile>> {
     let mut files = Vec::new();
     let mut folders = vec![(root.to_path_buf(), String::new())];
     while let Some((folder, prefix)) = folders.pop() {
+        let mut found = Vec::new();
+        let mut lyrics = HashMap::new();
         for entry in fs::read_dir(&folder)? {
             let entry = entry?;
             let name = entry.file_name();
@@ -174,25 +177,37 @@ fn list(root: &Path) -> io::Result<Vec<StoredFile>> {
             if kind.is_dir() {
                 folders.push((entry.path(), format!("{path}/")));
             } else if kind.is_file()
-                && let Some((_, extension)) = name.rsplit_once('.')
-                && AudioFormat::parse_extension(extension).is_some()
+                && let Some((stem, extension)) = name.rsplit_once('.')
+                && (extension == LYRICS_EXTENSION
+                    || AudioFormat::parse_extension(extension).is_some())
             {
-                let Ok(path) = TrackPath::new(path) else {
-                    tracing::warn!(path = %entry.path().display(), "media.folder.name.invalid");
-                    continue;
-                };
                 let metadata = match entry.metadata() {
                     Ok(metadata) => metadata,
                     Err(error) if error.kind() == ErrorKind::NotFound => continue,
                     Err(error) => return Err(error),
                 };
-                files.push(StoredFile {
+                let modified_at = tags::modified_at(&metadata)?;
+                if extension == LYRICS_EXTENSION {
+                    lyrics.insert(stem.to_owned(), modified_at);
+                    continue;
+                }
+                let Ok(path) = TrackPath::new(path) else {
+                    tracing::warn!(path = %entry.path().display(), "media.folder.name.invalid");
+                    continue;
+                };
+                let file = StoredFile {
                     path,
                     size: metadata.len(),
-                    modified_at: tags::modified_at(&metadata)?,
-                });
+                    modified_at,
+                    lyrics_modified_at: None,
+                };
+                found.push((stem.to_owned(), file));
             }
         }
+        files.extend(found.into_iter().map(|(stem, file)| StoredFile {
+            lyrics_modified_at: lyrics.get(&stem).copied(),
+            ..file
+        }));
     }
     files.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(files)
@@ -268,7 +283,13 @@ mod tests {
     async fn lists_music_and_skips_everything_else() {
         let (place, music) = folder();
         fs::create_dir_all(place.path().join("a/b")).expect("folders");
-        for name in ["a/b/song.WAV", "cover.jpg", ".hidden.wav", "top.wav"] {
+        for name in [
+            "a/b/song.WAV",
+            "a/b/song.lrc",
+            "cover.jpg",
+            ".hidden.wav",
+            "top.wav",
+        ] {
             fs::write(place.path().join(name), wav(None)).expect("file");
         }
         #[cfg(unix)]
@@ -276,6 +297,8 @@ mod tests {
         let files = music.list().await.expect("listed");
         let paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
         assert_eq!(paths, ["a/b/song.WAV", "top.wav"]);
+        assert!(files[0].lyrics_modified_at.is_some());
+        assert_eq!(files[1].lyrics_modified_at, None);
         let read = music.read(&path("top.wav")).await.expect("read");
         assert_eq!(
             (read.size, read.modified_at),

@@ -26,6 +26,7 @@ struct ShareRow {
     track_id: Option<Uuid>,
     album_id: Option<Uuid>,
     playlist_id: Option<Uuid>,
+    downloadable: bool,
     name: String,
 }
 
@@ -43,6 +44,7 @@ impl TryFrom<ShareRow> for Share {
                 DomainError::internal("database.shares.subject.missing", "a share opens nothing")
             })?,
             name: row.name,
+            downloadable: row.downloadable,
             created_at: row.created_at.to_jiff(),
             expires_at: row.expires_at.to_jiff(),
         })
@@ -61,7 +63,8 @@ fn write_failed(error: sqlx::Error) -> DomainError {
 impl ShareRepository for SqlxShareRepository {
     async fn list(&self, owner: UserId, now: jiff::Timestamp) -> DomainResult<Vec<Share>> {
         let rows: Vec<ShareRow> = sqlx::query_as(
-            "SELECT created_at, expires_at, id, owner_id, track_id, album_id, playlist_id, name \
+            "SELECT created_at, expires_at, id, owner_id, track_id, album_id, playlist_id, \
+             downloadable, name \
              FROM shares WHERE owner_id = $1 AND expires_at > $2 ORDER BY id DESC",
         )
         .bind(owner.0)
@@ -74,7 +77,8 @@ impl ShareRepository for SqlxShareRepository {
 
     async fn get(&self, id: Uuid, now: jiff::Timestamp) -> DomainResult<Option<Share>> {
         let row: Option<ShareRow> = sqlx::query_as(
-            "SELECT created_at, expires_at, id, owner_id, track_id, album_id, playlist_id, name \
+            "SELECT created_at, expires_at, id, owner_id, track_id, album_id, playlist_id, \
+             downloadable, name \
              FROM shares WHERE id = $1 AND expires_at > $2",
         )
         .bind(id)
@@ -99,8 +103,9 @@ impl ShareRepository for SqlxShareRepository {
         let id = Uuid::now_v7();
         sqlx::query(
             "INSERT INTO shares \
-             (created_at, expires_at, id, owner_id, track_id, album_id, playlist_id, name) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+             (created_at, expires_at, id, owner_id, track_id, album_id, playlist_id, \
+             downloadable, name) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
         )
         .bind(share.created_at.to_sqlx())
         .bind(share.expires_at.to_sqlx())
@@ -109,6 +114,7 @@ impl ShareRepository for SqlxShareRepository {
         .bind(track)
         .bind(album)
         .bind(playlist)
+        .bind(share.downloadable)
         .bind(&share.name)
         .execute(&self.pool)
         .await
@@ -118,6 +124,7 @@ impl ShareRepository for SqlxShareRepository {
             owner: share.owner,
             subject: share.subject,
             name: share.name.clone(),
+            downloadable: share.downloadable,
             created_at: share.created_at,
             expires_at: share.expires_at,
         })

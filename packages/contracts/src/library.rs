@@ -14,6 +14,10 @@ pub struct LibraryResponse {
     pub duration_ms: u64,
     /// Bytes on disk.
     pub size: u64,
+    /// Years of the albums, newest first.
+    pub years: Vec<u16>,
+    /// Formats of the tracks, as `flac`.
+    pub formats: Vec<String>,
     pub scan: ScanResponse,
     /// Whether the server can import from websites.
     pub imports_available: bool,
@@ -42,6 +46,8 @@ pub struct ArtistResponse {
     pub id: String,
     pub name: String,
     pub album_count: u64,
+    /// Tracks on the artist's own albums.
+    pub track_count: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
@@ -79,6 +85,8 @@ pub struct TrackResponse {
     pub bitrate_kbps: Option<u32>,
     pub sample_rate: Option<u32>,
     pub channels: Option<u8>,
+    /// Bits of each sample, for lossless files.
+    pub bit_depth: Option<u8>,
     /// Bytes of the file.
     pub size: u64,
     /// The file's place below the music folder, with `/` between folders.
@@ -143,6 +151,19 @@ pub struct SearchResponse {
     pub artists: Vec<ArtistResponse>,
     pub albums: Vec<AlbumResponse>,
     pub tracks: Vec<TrackResponse>,
+    /// Folders whose own name matches.
+    pub folders: Vec<FolderResponse>,
+    /// Tracks with the words in a line of their lyrics.
+    pub lyrics: Vec<LyricsMatchResponse>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, ToSchema)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct LyricsMatchResponse {
+    pub track: TrackResponse,
+    /// The line of the lyrics that matches.
+    pub line: String,
 }
 
 /// `POST /api/v1/media-tickets`: opens the stream, download, and artwork routes to players that load an
@@ -199,6 +220,7 @@ pub struct ListAlbumsQuery {
     pub search: Option<String>,
     pub artist_id: Option<String>,
     pub genre: Option<String>,
+    pub year: Option<u16>,
     #[serde(default)]
     #[param(inline)]
     pub order: AlbumOrder,
@@ -219,6 +241,8 @@ pub struct ListTracksQuery {
     pub genre: Option<String>,
     /// Tracks directly in this folder; empty for the music folder itself.
     pub folder: Option<String>,
+    /// A format of the library, as `flac`.
+    pub format: Option<String>,
     #[serde(default)]
     #[param(inline)]
     pub order: TrackOrder,

@@ -71,6 +71,7 @@ pub struct AudioProperties {
     pub bitrate_kbps: Option<u32>,
     pub sample_rate: Option<u32>,
     pub channels: Option<u8>,
+    pub bit_depth: Option<u8>,
 }
 
 /// What reading one audio file yields.

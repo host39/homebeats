@@ -5,4 +5,4 @@ import type { SharedTrackResponse } from "./SharedTrackResponse";
 /**
  * What a link shows to whoever has it.
  */
-export type SharedMusicResponse = { kind: ShareKind, name: string, expiresAt: string, tracks: Array<SharedTrackResponse>, };
+export type SharedMusicResponse = { kind: ShareKind, name: string, downloadable: boolean, expiresAt: string, tracks: Array<SharedTrackResponse>, };

@@ -2,9 +2,9 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use homebeats_core::{
-    Album, AlbumQuery, Artist, ArtistQuery, ChangeCursor, DomainError, DomainResult, Folder, Genre,
-    IndexedFile, LibraryChanges, LibraryRepository, LibrarySummary, PaginatedResult, Track,
-    TrackPath, TrackQuery, fold,
+    Album, AlbumQuery, Artist, ArtistQuery, AudioFormat, ChangeCursor, DomainError, DomainResult,
+    Folder, Genre, IndexedFile, LibraryChanges, LibraryRepository, LibrarySummary, Lyrics,
+    LyricsMatch, PaginatedResult, Track, TrackPath, TrackQuery, fold, folders_named,
 };
 use jiff_sqlx::ToSqlx;
 use sqlx::{PgConnection, Postgres, Transaction};
@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::repositories::library::queries::{self, TRACK_COLUMNS};
 use crate::repositories::library::rows::{
-    AlbumRow, ArtistRow, FileRow, FolderRow, GenreRow, TrackRow, unsigned,
+    AlbumRow, ArtistRow, FileRow, FolderRow, GenreRow, LyricsRow, TrackRow, unsigned,
 };
 use crate::types::DbPool;
 
@@ -113,12 +113,21 @@ async fn prune(
     Ok(())
 }
 
-const FILE_COLUMNS: &str = "SELECT id, path, size, modified_at, fingerprint, added_at, \
-    uploaded_by, missing_since IS NOT NULL AS missing FROM tracks";
+const FILE_COLUMNS: &str = "SELECT id, path, size, modified_at, lyrics_modified_at, fingerprint, \
+    added_at, uploaded_by, missing_since IS NOT NULL AS missing FROM tracks";
 
 #[async_trait]
 impl LibraryRepository for SqlxLibraryRepository {
     async fn summary(&self) -> DomainResult<LibrarySummary> {
+        let formats = sqlx::query_scalar(
+            "SELECT DISTINCT format FROM tracks WHERE missing_since IS NULL ORDER BY format",
+        );
+        let formats: Vec<String> = formats.fetch_all(&self.pool).await.map_err(read_failed)?;
+        let years = sqlx::query_scalar(
+            "SELECT DISTINCT max(year) AS year FROM tracks \
+             WHERE year IS NOT NULL AND missing_since IS NULL GROUP BY album_id ORDER BY 1 DESC",
+        );
+        let years: Vec<i32> = years.fetch_all(&self.pool).await.map_err(read_failed)?;
         let (artists, albums, tracks, duration_ms, size): (i64, i64, i64, i64, i64) =
             sqlx::query_as(
                 "SELECT count(DISTINCT albums.artist_id), count(DISTINCT albums.id), \
@@ -136,6 +145,14 @@ impl LibraryRepository for SqlxLibraryRepository {
             track_count: unsigned(tracks),
             duration_ms: unsigned(duration_ms),
             size: unsigned(size),
+            years: years
+                .into_iter()
+                .filter_map(|year| u16::try_from(year).ok())
+                .collect(),
+            formats: formats
+                .iter()
+                .filter_map(|format| AudioFormat::parse_extension(format))
+                .collect(),
         })
     }
 
@@ -309,6 +326,38 @@ impl LibraryRepository for SqlxLibraryRepository {
         Ok(rows.into_iter().map(|row| row.below(parent)).collect())
     }
 
+    async fn folders_named(&self, terms: &[String], limit: u32) -> DomainResult<Vec<Folder>> {
+        let counts: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT folder, count(*) FROM tracks \
+             WHERE missing_since IS NULL AND folder <> '' GROUP BY folder",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(read_failed)?;
+        let counts = counts
+            .iter()
+            .map(|(folder, count)| (folder.as_str(), unsigned(*count)));
+        Ok(folders_named(counts, terms, limit as usize))
+    }
+
+    async fn lyrics_with(&self, phrase: &str, limit: u32) -> DomainResult<Vec<LyricsMatch>> {
+        let rows: Vec<LyricsRow> = queries::lyrics_with(phrase, limit)
+            .build_query_as()
+            .fetch_all(&self.pool)
+            .await
+            .map_err(read_failed)?;
+        let matches = rows.into_iter().map(|row| {
+            let folded = row.lyrics_text.lines();
+            let mut lines = folded.zip(row.lyrics.lines());
+            let line = lines.find(|(folded, _)| folded.contains(phrase));
+            Ok(LyricsMatch {
+                track: Track::try_from(row.track)?,
+                line: line.map(|(_, line)| line.to_owned()).unwrap_or_default(),
+            })
+        });
+        matches.collect()
+    }
+
     async fn files(&self) -> DomainResult<Vec<IndexedFile>> {
         let rows: Vec<FileRow> = sqlx::query_as(sqlx::AssertSqlSafe(FILE_COLUMNS))
             .fetch_all(&self.pool)
@@ -361,17 +410,18 @@ impl LibraryRepository for SqlxLibraryRepository {
         ));
         sqlx::query(
             "INSERT INTO tracks (id, album_id, artist_id, uploaded_by, revision, added_at, \
-             modified_at, duration_ms, size, bitrate_kbps, sample_rate, channels, year, \
-             track_number, disc_number, compilation, path, folder, format, fingerprint, \
-             title_key, search_text, title, artist, album, album_artist, genre) \
+             modified_at, duration_ms, size, bitrate_kbps, sample_rate, channels, \
+             bit_depth, year, track_number, disc_number, compilation, path, folder, format, \
+             fingerprint, title_key, search_text, title, artist, album, album_artist, genre) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-             $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27) \
+             $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28) \
              ON CONFLICT (id) DO UPDATE SET album_id = excluded.album_id, \
              artist_id = excluded.artist_id, revision = excluded.revision, \
              modified_at = excluded.modified_at, missing_since = NULL, \
              duration_ms = excluded.duration_ms, size = excluded.size, \
              bitrate_kbps = excluded.bitrate_kbps, sample_rate = excluded.sample_rate, \
-             channels = excluded.channels, year = excluded.year, \
+             channels = excluded.channels, \
+             bit_depth = excluded.bit_depth, year = excluded.year, \
              track_number = excluded.track_number, disc_number = excluded.disc_number, \
              compilation = excluded.compilation, path = excluded.path, \
              folder = excluded.folder, format = excluded.format, \
@@ -392,6 +442,7 @@ impl LibraryRepository for SqlxLibraryRepository {
         .bind(number(properties.bitrate_kbps))
         .bind(number(properties.sample_rate))
         .bind(properties.channels.map(i32::from))
+        .bind(properties.bit_depth.map(i32::from))
         .bind(tags.year.map(i32::from))
         .bind(number(tags.track_number))
         .bind(number(tags.disc_number))
@@ -421,14 +472,30 @@ impl LibraryRepository for SqlxLibraryRepository {
         })
     }
 
-    async fn touch(&self, id: Uuid) -> DomainResult<()> {
+    async fn save_lyrics(
+        &self,
+        id: Uuid,
+        lyrics: Option<&Lyrics>,
+        modified_at: Option<jiff::Timestamp>,
+    ) -> DomainResult<()> {
+        let words = lyrics.map(Lyrics::words);
+        let folded = words.as_ref().map(|words| {
+            let lines: Vec<String> = words.lines().map(fold).collect();
+            lines.join("\n")
+        });
         let (mut transaction, revision) = begin(&self.pool).await?;
-        sqlx::query("UPDATE tracks SET revision = $2 WHERE id = $1")
-            .bind(id)
-            .bind(revision)
-            .execute(&mut *transaction)
-            .await
-            .map_err(write_failed)?;
+        sqlx::query(
+            "UPDATE tracks SET revision = $2, lyrics = $3, lyrics_text = $4, \
+             lyrics_modified_at = $5 WHERE id = $1",
+        )
+        .bind(id)
+        .bind(revision)
+        .bind(words)
+        .bind(folded)
+        .bind(modified_at.map(|time| time.to_sqlx()))
+        .execute(&mut *transaction)
+        .await
+        .map_err(write_failed)?;
         transaction.commit().await.map_err(write_failed)
     }
 
@@ -476,8 +543,8 @@ impl LibraryRepository for SqlxLibraryRepository {
 #[cfg(test)]
 mod tests {
     use homebeats_core::{
-        AlbumSort, AudioFile, AudioFormat, AudioProperties, PaginationOptions, TrackSort,
-        TrackTags, search_terms,
+        AlbumSort, AudioFile, AudioProperties, PaginationOptions, TrackSort, TrackTags,
+        search_terms,
     };
     use jiff::Timestamp;
 
@@ -506,6 +573,7 @@ mod tests {
                 bitrate_kbps: Some(900),
                 sample_rate: Some(44_100),
                 channels: Some(2),
+                bit_depth: Some(16),
             },
             fingerprint: format!("{artist}{title}"),
             size: 1000,
@@ -563,6 +631,31 @@ mod tests {
             ),
             (1, 2, 2)
         );
+    }
+
+    #[sqlx::test(migrations = false)]
+    #[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+    async fn finds_a_phrase_in_the_lyrics(pool: DbPool) {
+        let library = repository(&pool).await;
+        let saved = library
+            .save(&track("Björk", "Homogenic", "Jóga"))
+            .await
+            .expect("saved");
+        let lyrics = Lyrics::parse("[00:01]First line\n[00:02]All the  Ácçidents").expect("lyrics");
+        library
+            .save_lyrics(saved.id, Some(&lyrics), None)
+            .await
+            .expect("saved");
+        let found = library.lyrics_with("the acc", 5).await.expect("found");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].line, "All the  Ácçidents");
+        assert_eq!(found[0].track.id, saved.id);
+        let across = library.lyrics_with("line all", 5).await.expect("found");
+        assert!(across.is_empty(), "a phrase stays within a line");
+        // Saving the track again, as after an edit of its tags, keeps the lyrics.
+        library.save(&saved).await.expect("saved");
+        let found = library.lyrics_with("the acc", 5).await.expect("found");
+        assert_eq!(found.len(), 1);
     }
 
     #[sqlx::test(migrations = false)]
@@ -638,7 +731,7 @@ mod tests {
             .await
             .expect("read")
             .expect("artist");
-        assert_eq!(artist.album_count, 1);
+        assert_eq!((artist.album_count, artist.track_count), (1, 1));
 
         let genres = library.genres().await.expect("genres");
         assert_eq!((genres.len(), genres[0].track_count), (1, 3));
@@ -649,6 +742,21 @@ mod tests {
             (below[0].path.as_str(), below[0].track_count),
             ("Beta/Two", 2)
         );
+        let named = library
+            .folders_named(&search_terms("two"), 9)
+            .await
+            .expect("folders");
+        assert_eq!(named, below);
+        let summary = library.summary().await.expect("summary");
+        assert_eq!(summary.years, [1999]);
+        assert_eq!(summary.formats, [AudioFormat::Flac]);
+        for (format, total) in [(AudioFormat::Flac, 3), (AudioFormat::Mp3, 0)] {
+            let query = TrackQuery {
+                format: Some(format),
+                ..TrackQuery::default()
+            };
+            assert_eq!(library.tracks(&query).await.expect("tracks").total, total);
+        }
         let query = TrackQuery {
             folder: Some("Beta/Two".to_owned()),
             ..TrackQuery::default()
@@ -728,7 +836,10 @@ mod tests {
         assert_eq!(rest.removed, [saved[2].id]);
         assert!(!rest.more && !rest.from_start);
 
-        library.touch(saved[0].id).await.expect("touched");
+        library
+            .save_lyrics(saved[0].id, None, None)
+            .await
+            .expect("saved");
         library.delete(saved[1].id).await.expect("deleted");
         let next = library.changes(Some(rest.cursor), 10).await;
         let next = next.expect("changes");
