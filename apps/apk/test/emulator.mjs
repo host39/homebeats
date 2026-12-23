@@ -73,6 +73,7 @@ function track(id, size) {
     bitrateKbps: null,
     sampleRate: null,
     channels: null,
+    bitDepth: null,
     size,
     path: `First/Song ${id}.wav`,
     addedAt: CREATED,
