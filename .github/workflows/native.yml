@@ -46,18 +46,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # The oldest supported Ubuntu: an AppImage runs on systems with this glibc or newer.
-          - system: Linux
-            runner: ubuntu-22.04
-            program: xvfb-run -a packages/native/target/release/homebeats
-          - system: macOS
-            runner: macos-latest
-            program: packages/native/target/release/homebeats
-          - system: Windows
-            runner: windows-latest
-            program: packages/native/target/release/homebeats.exe
-    runs-on: ${{ matrix.runner }}
+        # macOS and Windows only while the repository variable WINDOWS_AND_MACOS is `true`.
+        system: ${{ fromJSON(vars.WINDOWS_AND_MACOS == 'true' && '["Linux", "macOS", "Windows"]' || '["Linux"]') }}
+    # The oldest supported Ubuntu: an AppImage runs on systems with this glibc or newer.
+    runs-on: >-
+      ${{ fromJSON('{"Linux": "ubuntu-22.04", "macOS": "macos-latest", "Windows": "windows-latest"}')[matrix.system] }}
     timeout-minutes: 60
     defaults:
       run:
@@ -137,7 +130,13 @@ jobs:
         run: pnpm --filter @homebeats/dap tauri build
 
       - name: Start the app
-        run: bash scripts/smoke-desktop.sh ${{ matrix.program }}
+        run: |
+          program=(packages/native/target/release/homebeats)
+          case "$RUNNER_OS" in
+            Linux) program=(xvfb-run -a "${program[@]}") ;;
+            Windows) program=("${program[@]}.exe") ;;
+          esac
+          bash scripts/smoke-desktop.sh "${program[@]}"
 
       - name: Keep the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
