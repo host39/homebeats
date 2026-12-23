@@ -195,7 +195,8 @@ await until("it finds the server", async () => {
   const headers = { "content-type": "application/json" };
   return (await device("/device/server", { method: "PUT", headers, body })).data.server;
 });
-await run(`localStorage.setItem("homebeats.token", "test"); location.href = "/songs"; true`);
+await run(`localStorage.setItem("homebeats.username", "sam");
+  localStorage.setItem("homebeats.token", "test"); location.href = "/songs"; true`);
 await until(
   "the songs are on the phone",
   async () => {
