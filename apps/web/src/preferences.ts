@@ -34,6 +34,8 @@ const schema = z.object({
   /** Keeps the screen on while lyrics show. */
   keepAwake: z.boolean(),
   showLyrics: z.boolean(),
+  /** Starts the next song without a pause. */
+  gapless: z.boolean(),
   /** Remembers what plays on this device. */
   keepHistory: z.boolean(),
 });
@@ -51,6 +53,7 @@ const DEFAULTS: Preferences = {
   plainLyrics: false,
   keepAwake: true,
   showLyrics: true,
+  gapless: true,
   keepHistory: true,
 };
 

@@ -79,6 +79,11 @@ export const GeneralPanel: FC = () => {
         checked={preferences.keepAwake}
         onChange={(keepAwake) => setPreferences({ keepAwake })}
       />
+      <Switch
+        label="Gapless Playback"
+        checked={preferences.gapless}
+        onChange={(gapless) => setPreferences({ gapless })}
+      />
     </Panel>
   );
 };
