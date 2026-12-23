@@ -10,9 +10,9 @@
 
 </div>
 
-Your music library, on a server you run. Homebeats streams your own files to web, Android, iOS and desktop clients, with offline playback, synced playlists, artwork, metadata and lyrics management, Subsonic-compatible access, and MCP tools for assistant-built playlists.
+Your music library, on a server you run. Homebeats streams your own files to web, Android and desktop clients, with offline playback, synced playlists, artwork, metadata and lyrics management, Subsonic-compatible access, and MCP tools for assistant-built playlists.
 
-In development. The server and the web app work; the Android, iOS and desktop apps come next. The roadmap is the [GitHub issues](https://github.com/host39/homebeats/issues), and [requirements coverage](./docs/product/coverage.md) maps each requirement to one. The project started from the shared [Rust template](https://github.com/atb00ker/template-rust-init).
+In development. The server and the web app work; the Android and desktop apps come next. The roadmap is the [GitHub issues](https://github.com/host39/homebeats/issues), and [requirements coverage](./docs/product/coverage.md) maps each requirement to one. The project started from the shared [Rust template](https://github.com/atb00ker/template-rust-init).
 
 ---
 
