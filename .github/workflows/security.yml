@@ -93,6 +93,6 @@ jobs:
           fetch-depth: 0
 
       - name: Run Gitleaks, Trivy, Checkov and Semgrep
-        uses: host39/.github/security/code@b02d7e3e3ed8b7783e0c083d4dcb3d9f573f4674
+        uses: host39/.github/security/code@93c1a0a9fdc8769a28e0d4535c8f0a431b2f980f
         with:
           base: ${{ github.event.pull_request.base.sha }}
