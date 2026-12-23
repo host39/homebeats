@@ -11,7 +11,9 @@ import { getHistory, useHistoryState } from "@web/history/useHistory";
 import { securityKeysWork } from "@web/history/vault";
 import { useAsync } from "@web/hooks/useAsync";
 import { setPreferences, usePreferences } from "@web/preferences";
+import path from "@web/routes/path";
 import { type FC, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 type Open = NewWay | "turn-on" | "new-key" | "turn-off";
 
@@ -19,6 +21,7 @@ type Open = NewWay | "turn-on" | "new-key" | "turn-off";
 export const HistoryPanel: FC = () => {
   const { keepHistory } = usePreferences();
   const { status, problem } = useHistoryState();
+  const navigate = useNavigate();
   const [open, setOpen] = useState<Open>();
   const close = () => setOpen(undefined);
   return (
@@ -26,6 +29,9 @@ export const HistoryPanel: FC = () => {
       title="History"
       about="What you play, and how often. The server never gets it in a form that it can read."
     >
+      <Setting label="What You Played">
+        <Button onClick={() => navigate(path.history)}>Open History</Button>
+      </Setting>
       <Switch
         label="Remember What I Play on This Device"
         checked={keepHistory}

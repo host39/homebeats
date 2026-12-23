@@ -26,12 +26,12 @@ export function Choice<T extends string>({ label, options, value, onChange }: Ch
   );
 }
 
-type SettingProps = { label: string; hint?: string; children: ReactNode };
+type SettingProps = { label: string; hint?: ReactNode; children: ReactNode };
 
 /** A line of the settings: the name on the left, the control on the right. */
 export const Setting: FC<SettingProps> = ({ label, hint, children }) => (
   <div className="setting-row">
-    <div>
+    <div className="min-w-0 wrap-anywhere">
       {label}
       {hint && <p className="text-xs text-muted">{hint}</p>}
     </div>

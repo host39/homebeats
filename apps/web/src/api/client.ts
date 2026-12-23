@@ -14,6 +14,8 @@ export type RequestOptions = {
   /** Sent as it is, in place of `json`. */
   body?: Blob | string;
   signal?: AbortSignal;
+  /** Hears how much of `body` is sent, from 0 to 1. */
+  onProgress?: (part: number) => void;
   /** Another session than the one of this page. */
   token?: string;
 };
@@ -54,18 +56,48 @@ async function readError(response: Response): Promise<ApiError> {
   return new ApiError(message, response.status, parsed.data?.code, parsed.data?.field, requestId);
 }
 
+/** `fetch` cannot tell how much of a file is sent. */
+function sendFile(
+  url: string,
+  { method, headers, body }: { method: string; headers: Headers; body: Blob },
+  onProgress: (part: number) => void
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open(method, url);
+    headers.forEach((value, name) => {
+      request.setRequestHeader(name, value);
+    });
+    request.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0);
+    request.onload = () => {
+      const { status, responseText } = request;
+      const id = request.getResponseHeader(REQUEST_ID_HEADER);
+      resolve(
+        new Response(responseText, { status, headers: id ? { [REQUEST_ID_HEADER]: id } : {} })
+      );
+    };
+    request.onerror = () => reject(new TypeError("No answer"));
+    request.send(body);
+  });
+}
+
 /** Sends a request and answers the raw response of a success. */
 export async function send(path: string, options: RequestOptions = {}): Promise<Response> {
   const headers = new Headers();
   const token = options.token ?? getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (options.json !== undefined) headers.set("Content-Type", "application/json");
-  const response = await fetch(`${API_URL}${path}`, {
-    method: options.method ?? "GET",
-    headers,
-    body: options.json === undefined ? options.body : JSON.stringify(options.json),
-    signal: options.signal,
-  });
+  const url = `${API_URL}${path}`;
+  const { method = "GET", body, onProgress } = options;
+  const response =
+    onProgress && body instanceof Blob
+      ? await sendFile(url, { method, headers, body }, onProgress)
+      : await fetch(url, {
+          method,
+          headers,
+          body: options.json === undefined ? body : JSON.stringify(options.json),
+          signal: options.signal,
+        });
   if (response.ok) return response;
 
   const error = await readError(response);

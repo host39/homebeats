@@ -29,6 +29,8 @@ const schema = z.object({
   tabs: z.array(z.enum(TABS)).length(TABS.length),
   hiddenTabs: z.array(z.enum(TABS)),
   lyricsFont: z.enum(["serif", "sans"]),
+  /** Shows lyrics with times as plain text, without following the music. */
+  plainLyrics: z.boolean(),
   /** Keeps the screen on while lyrics show. */
   keepAwake: z.boolean(),
   showLyrics: z.boolean(),
@@ -46,6 +48,7 @@ const DEFAULTS: Preferences = {
   tabs: [...TABS],
   hiddenTabs: [],
   lyricsFont: "serif",
+  plainLyrics: false,
   keepAwake: true,
   showLyrics: true,
   keepHistory: true,

@@ -83,14 +83,17 @@ const TokenDialog: FC<{ onClose: () => void }> = ({ onClose }) => {
     );
   }
   return (
-    <Dialog title="Create Token" onClose={onClose}>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          create.mutate(undefined);
-        }}
-      >
+    <Dialog
+      title="Create Token"
+      onClose={onClose}
+      onSubmit={() => create.mutate(undefined)}
+      action={
+        <Button type="submit" variant="primary" disabled={create.isPending}>
+          Create Token
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-3">
         <Field
           label="Name"
           required
@@ -107,12 +110,7 @@ const TokenDialog: FC<{ onClose: () => void }> = ({ onClose }) => {
         />
         <p className="field-label">Works For</p>
         <Choice label="Works for" options={DAYS} value={days} onChange={setDays} />
-        <div className="mt-2 flex justify-end">
-          <Button type="submit" variant="primary" disabled={create.isPending}>
-            Create Token
-          </Button>
-        </div>
-      </form>
+      </div>
     </Dialog>
   );
 };

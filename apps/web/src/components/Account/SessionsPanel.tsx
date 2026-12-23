@@ -3,7 +3,7 @@ import { endSession, fetchSessions } from "@web/auth/account";
 import { Panel } from "@web/components/Account/Panel";
 import Button from "@web/components/Button/Button";
 import { Loaded } from "@web/components/Suspense/Loaded";
-import { day } from "@web/format";
+import { ago } from "@web/format";
 import { useMutate } from "@web/hooks/useMutate";
 import type { FC } from "react";
 
@@ -22,21 +22,21 @@ export const SessionsPanel: FC = () => {
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: fetchSessions });
   const end = useMutate(endSession, ["sessions"]);
   return (
-    <Panel title="Signed-In Devices">
+    <Panel title="Devices and Subsonic">
       <Loaded of={sessions}>
         <ul>
           {sessions.data?.map((session) => (
             <li key={session.id} className="setting-row">
               <div>
-                <p className="font-semibold">{deviceName(session.userAgent)}</p>
-                <p className="text-xs text-muted">Last used {day(session.lastUsedAt)}</p>
+                <p>{deviceName(session.userAgent)}</p>
+                <p className="text-xs text-muted">
+                  {session.current ? "This Device" : `Seen ${ago(session.lastUsedAt)}`}
+                </p>
               </div>
               {session.current ? (
-                <span className="text-muted">This Device</span>
+                <span className="text-xs text-muted">Now</span>
               ) : (
-                <Button variant="danger" onClick={() => end.mutate(session.id)}>
-                  Sign Out
-                </Button>
+                <Button onClick={() => end.mutate(session.id)}>Remove</Button>
               )}
             </li>
           ))}

@@ -17,11 +17,10 @@ type ConfirmProps = {
 export const Confirm: FC<ConfirmProps> = ({ title, action, children, onConfirm, onClose }) => {
   const { busy, problem, run } = useAsync();
   return (
-    <Dialog title={title} onClose={onClose}>
-      <div className="text-sm text-muted">{children}</div>
-      <Problem text={problem} />
-      <div className="mt-5 flex justify-end gap-3">
-        <Button onClick={onClose}>Cancel</Button>
+    <Dialog
+      title={title}
+      onClose={onClose}
+      action={
         <Button
           variant="danger"
           disabled={busy}
@@ -34,7 +33,10 @@ export const Confirm: FC<ConfirmProps> = ({ title, action, children, onConfirm, 
         >
           {action}
         </Button>
-      </div>
+      }
+    >
+      <div className="text-sm text-muted">{children}</div>
+      <Problem text={problem} />
     </Dialog>
   );
 };

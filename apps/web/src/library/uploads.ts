@@ -11,6 +11,8 @@ export type Upload = {
   /** `known` means that the library already had the file. */
   status: "waiting" | "running" | "added" | "known" | "failed";
   problem?: string;
+  /** How much of it is sent, from 0 to 1. */
+  sent: number;
   /** What the file became. */
   track?: TrackResponse;
 };
@@ -40,7 +42,7 @@ async function work(added: () => void): Promise<void> {
   running += 1;
   change(next.id, { status: "running" });
   try {
-    const { created, track } = await uploadTrack(file);
+    const { created, track } = await uploadTrack(file, (sent) => change(next.id, { sent }));
     change(next.id, { status: created ? "added" : "known", track });
     added();
   } catch (error) {
@@ -56,7 +58,7 @@ export function upload(chosen: File[], added: () => void): void {
   const queued = chosen.map((file): Upload => {
     count += 1;
     files.set(count, file);
-    return { id: count, name: file.name, status: "waiting" };
+    return { id: count, name: file.name, status: "waiting", sent: 0 };
   });
   set([...uploads, ...queued]);
   for (let worker = 0; worker < AT_ONCE; worker++) void work(added);

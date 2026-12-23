@@ -8,7 +8,7 @@ use crate::domains::library::entities::{
     TrackPath, fold, search_terms,
 };
 use crate::domains::library::repositories::{
-    AlbumQuery, ArtistQuery, LibraryRepository, MusicStore, TrackQuery,
+    AlbumQuery, ArtistQuery, LibraryRepository, MusicStore, TrackQuery, TrackSort,
 };
 use crate::shared::errors::{DomainError, DomainResult};
 use crate::shared::types::{Actor, PaginatedResult, PaginationOptions};
@@ -113,6 +113,7 @@ impl LibraryService {
         };
         let tracks = TrackQuery {
             terms: terms.clone(),
+            sort: TrackSort::Match,
             page,
             ..TrackQuery::default()
         };

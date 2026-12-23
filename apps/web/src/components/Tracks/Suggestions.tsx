@@ -3,7 +3,7 @@ import { describe as describeError } from "@web/api/client";
 import Button from "@web/components/Button/Button";
 import { Problem } from "@web/components/Form/Problem";
 import { type ReactNode, useState } from "react";
-import { LuSparkles } from "react-icons/lu";
+import { LuSearch } from "react-icons/lu";
 
 type SuggestionsProps<T> = {
   /** The button that asks, for example "Suggest Tags". */
@@ -13,22 +13,27 @@ type SuggestionsProps<T> = {
   onPick: (found: T) => void;
 };
 
-/** Asks the public databases, and offers what they know. Picking one changes nothing yet. */
-export function Suggestions<T>({ action, load, describe, onPick }: SuggestionsProps<T>) {
+/**
+ * Asks the public databases, and offers what they know. Picking one changes nothing yet. The button
+ * and the list are apart, because a screen can have them in different places.
+ */
+export function useSuggestions<T>({ action, load, describe, onPick }: SuggestionsProps<T>) {
   const [hidden, setHidden] = useState(false);
   const found = useMutation({ mutationFn: load, meta: { quiet: true } });
-  return (
-    <div>
-      <Button
-        disabled={found.isPending}
-        onClick={() => {
-          setHidden(false);
-          found.mutate();
-        }}
-      >
-        <LuSparkles aria-hidden />
-        {action}
-      </Button>
+  const button = (
+    <Button
+      disabled={found.isPending}
+      onClick={() => {
+        setHidden(false);
+        found.mutate();
+      }}
+    >
+      <LuSearch aria-hidden />
+      {action}
+    </Button>
+  );
+  const list = (
+    <>
       <Problem text={found.error && describeError(found.error)} />
       {found.data?.length === 0 && <p className="mt-3 text-sm text-muted">Nothing was found.</p>}
       {!hidden && found.data && found.data.length > 0 && (
@@ -58,6 +63,7 @@ export function Suggestions<T>({ action, load, describe, onPick }: SuggestionsPr
           })}
         </ul>
       )}
-    </div>
+    </>
   );
+  return { button, list };
 }

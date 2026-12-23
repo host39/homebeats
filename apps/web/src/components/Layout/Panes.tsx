@@ -13,7 +13,7 @@ type PanesProps = {
 export const Panes: FC<PanesProps> = ({ list, children, hint }) => (
   <div className="xl:-mx-6 xl:-my-4 xl:flex xl:h-[calc(100%+2rem)]">
     <div
-      className={`xl:block xl:w-66 xl:shrink-0 xl:overflow-y-auto xl:border-r xl:border-line xl:py-4 xl:pr-3 xl:pl-6 ${children ? "hidden" : ""}`}
+      className={`xl:block xl:w-72 xl:shrink-0 xl:overflow-y-auto xl:border-r xl:border-line xl:py-4 xl:pr-3 xl:pl-6 ${children ? "hidden" : ""}`}
     >
       {list}
     </div>

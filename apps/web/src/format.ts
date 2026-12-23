@@ -7,12 +7,12 @@ export function clock(seconds: number): string {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${rest}`;
 }
 
-/** `42 min`, or `3 h 5 min`. */
+/** `42 Min`, or `3 h 5 Min`. */
 export function length(milliseconds: number): string {
   const minutes = Math.round(milliseconds / 60_000);
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return `${minutes} Min`;
   const hours = Math.floor(minutes / 60);
-  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} Min`;
 }
 
 export function plural(count: number, one: string, many = `${one}s`): string {
@@ -26,6 +26,24 @@ export function fileSize(bytes: number): string {
 
 export function day(time: string): string {
   return new Date(time).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
+const UNITS = [
+  ["Year", 365 * 86_400],
+  ["Month", 30 * 86_400],
+  ["Week", 7 * 86_400],
+  ["Day", 86_400],
+  ["Hour", 3600],
+  ["Minute", 60],
+] as const;
+
+/** `3 Days Ago` */
+export function ago(time: string): string {
+  const seconds = (Date.now() - new Date(time).getTime()) / 1000;
+  for (const [unit, size] of UNITS) {
+    if (seconds >= size) return `${plural(Math.floor(seconds / size), unit)} Ago`;
+  }
+  return "Just Now";
 }
 
 /** `FLAC`, from the end of the file's name. */

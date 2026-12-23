@@ -1,8 +1,10 @@
 import type { TrackResponse } from "@homebeats/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { fetchTrack } from "@web/api/library";
+import { createPlaylist } from "@web/api/playlists";
 import { Dialog } from "@web/components/Dialog/Dialog";
 import { AddMusic } from "@web/components/Library/AddMusic";
+import { NameDialog } from "@web/components/Library/NameDialog";
 import { closeDialog, useOpenDialog } from "@web/components/Shell/openDialogs";
 import { ShortcutsDialog } from "@web/components/Shell/ShortcutsDialog";
 import { Loaded } from "@web/components/Suspense/Loaded";
@@ -10,6 +12,7 @@ import { AddToPlaylist } from "@web/components/Tracks/AddToPlaylist";
 import { EditTrack } from "@web/components/Tracks/EditTrack";
 import { ShareDialog } from "@web/components/Tracks/ShareDialog";
 import { TrackInfo } from "@web/components/Tracks/TrackInfo";
+import { clock, fileFormat } from "@web/format";
 import type { FC, ReactNode } from "react";
 
 /** The dialog that is open from `openDialog`, if any. */
@@ -21,6 +24,17 @@ export const Dialogs: FC = () => {
       return <AddMusic onClose={closeDialog} />;
     case "shortcuts":
       return <ShortcutsDialog onClose={closeDialog} />;
+    case "newPlaylist":
+      return (
+        <NameDialog
+          title="New Playlist"
+          action="Create"
+          onClose={closeDialog}
+          onSave={async (name) => {
+            await createPlaylist(name);
+          }}
+        />
+      );
     case "playlist":
       return <AddToPlaylist trackIds={[dialog.trackId]} onClose={closeDialog} />;
     case "edit":
@@ -43,6 +57,7 @@ export const Dialogs: FC = () => {
               kind="track"
               id={track.id}
               name={track.title}
+              detail={[track.artist, clock(track.durationMs / 1000), fileFormat(track)].join(" · ")}
               track={track}
               onClose={closeDialog}
             />

@@ -5,7 +5,8 @@ import Button from "@web/components/Button/Button";
 import { FileButton } from "@web/components/Form/FileButton";
 import { notify } from "@web/components/Shell/Notices";
 import { useMutate } from "@web/hooks/useMutate";
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
+import { LuImage } from "react-icons/lu";
 
 /** Saves a cover at once, or removes it with `null`. */
 export function useArtworkChange(change: (image: Blob | null) => Promise<EditedTracksResponse>) {
@@ -26,10 +27,12 @@ type ArtworkPickerProps = {
   of: ArtworkOf;
   id: string;
   change: ReturnType<typeof useArtworkChange>;
+  /** More buttons. */
+  children?: ReactNode;
 };
 
-export const ArtworkPicker: FC<ArtworkPickerProps> = ({ of, id, change }) => (
-  <div className="flex items-center gap-4 sm:w-40 sm:flex-col sm:items-stretch sm:gap-2">
+export const ArtworkPicker: FC<ArtworkPickerProps> = ({ of, id, change, children }) => (
+  <div className="flex items-center gap-4 sm:w-38 sm:flex-col sm:items-stretch sm:gap-2">
     <Artwork of={of} id={id} size={160} className="w-28 sm:w-full" />
     <div className="flex flex-col gap-2">
       <FileButton
@@ -37,10 +40,16 @@ export const ArtworkPicker: FC<ArtworkPickerProps> = ({ of, id, change }) => (
         disabled={change.isPending}
         onFiles={([image]) => image && change.mutate(image)}
       >
-        Change Cover
+        <LuImage aria-hidden />
+        Change Art
       </FileButton>
-      <Button disabled={change.isPending} onClick={() => change.mutate(null)}>
-        Remove Cover
+      {children}
+      <Button
+        className="border-transparent text-muted max-sm:hidden"
+        disabled={change.isPending}
+        onClick={() => change.mutate(null)}
+      >
+        Remove Art
       </Button>
     </div>
   </div>

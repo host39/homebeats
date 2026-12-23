@@ -29,6 +29,10 @@ const ARTIST_SOURCE: &str = " FROM artists \
       ON albums.artist_id = artists.id \
     WHERE true";
 
+/// The order of a record shelf.
+const SHELF_ORDER: &str = "artists.key, albums.key, tracks.disc_number NULLS FIRST, \
+    tracks.track_number NULLS LAST, tracks.title_key, tracks.id";
+
 type Query = QueryBuilder<Postgres>;
 
 /// Pushes one `LIKE` for each folded word on `column`.
@@ -89,14 +93,17 @@ fn filter_tracks(query: &mut Query, filter: &TrackQuery) {
 pub fn tracks(filter: &TrackQuery) -> Query {
     let mut query = Query::new(format!("SELECT {TRACK_COLUMNS}"));
     filter_tracks(&mut query, filter);
+    query.push(" ORDER BY ");
+    if filter.sort == TrackSort::Match {
+        query.push("(true");
+        push_terms(&mut query, "tracks.title_key", &filter.terms);
+        query.push(") DESC, ");
+    }
     query.push(match filter.sort {
-        TrackSort::Album => {
-            " ORDER BY artists.key, albums.key, tracks.disc_number NULLS FIRST, \
-             tracks.track_number NULLS LAST, tracks.title_key, tracks.id"
-        }
-        TrackSort::Title => " ORDER BY tracks.title_key, tracks.id",
-        TrackSort::Added => " ORDER BY tracks.added_at DESC, tracks.id DESC",
-        TrackSort::Random => " ORDER BY random()",
+        TrackSort::Album | TrackSort::Match => SHELF_ORDER,
+        TrackSort::Title => "tracks.title_key, tracks.id",
+        TrackSort::Added => "tracks.added_at DESC, tracks.id DESC",
+        TrackSort::Random => "random()",
     });
     push_page(&mut query, filter.page);
     query

@@ -706,6 +706,17 @@ mod tests {
             let page = library.tracks(&query).await.expect("tracks");
             assert_eq!((page.items.len(), page.total), (2, 3));
         }
+        let query = TrackQuery {
+            terms: vec!["b".to_owned()],
+            sort: TrackSort::Match,
+            ..TrackQuery::default()
+        };
+        let found = library.tracks(&query).await.expect("tracks").items;
+        assert_eq!(
+            found[0].tags.title.as_deref(),
+            Some("B"),
+            "a title comes before an artist"
+        );
         let artists = library
             .artists(&ArtistQuery::default())
             .await

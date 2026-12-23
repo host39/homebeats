@@ -2,7 +2,6 @@ import { fetchArtists } from "@web/api/library";
 import { PageTitle } from "@web/components/Layout/PageTitle";
 import { Panes } from "@web/components/Layout/Panes";
 import { ArtistList } from "@web/components/Library/ArtistList";
-import { ListHeader } from "@web/components/Library/ListHeader";
 import { Loaded } from "@web/components/Suspense/Loaded";
 import { plural } from "@web/format";
 import { usePages } from "@web/hooks/usePages";
@@ -15,7 +14,10 @@ const ArtistsPage: FC = () => {
   const artists = usePages(["library", "artists"], fetchArtists);
   const list = (
     <>
-      <ListHeader title="Artists" detail={!artists.isPending && plural(artists.total, "Artist")} />
+      <h1 className="page-heading max-xl:sr-only">Artists</h1>
+      <p className="mb-2 min-h-5 text-xs text-muted xl:mt-1">
+        {!artists.isPending && plural(artists.total, "Artist")}
+      </p>
       <Loaded of={artists} empty={artists.total === 0 && "There are no artists yet."}>
         <ArtistList artists={artists.items} />
         <div ref={artists.more} />

@@ -2,10 +2,9 @@ import { Panel } from "@web/components/Account/Panel";
 import { Choice, Setting } from "@web/components/Form/Choice";
 import { Switch } from "@web/components/Form/Switch";
 import { TAB_PLACES } from "@web/components/Shell/tabs";
-import { useReorder } from "@web/hooks/useReorder";
 import { ACCENTS, setPreferences, type TabName, usePreferences } from "@web/preferences";
-import type { FC } from "react";
-import { LuArrowLeft, LuArrowRight, LuEye, LuEyeOff } from "react-icons/lu";
+import { type FC, type PointerEvent, useRef } from "react";
+import { LuEqual } from "react-icons/lu";
 
 const THEMES = { light: "Light", dark: "Dark", system: "System" };
 const BACKGROUNDS = { tint: "Tint From Album Art", plain: "Plain" };
@@ -26,7 +25,7 @@ const NAMES = Object.fromEntries(
 export const GeneralPanel: FC = () => {
   const preferences = usePreferences();
   return (
-    <Panel title="General" about="These settings stay on this device.">
+    <Panel title="General">
       <Setting label="Theme">
         <Choice
           label="Theme"
@@ -35,7 +34,7 @@ export const GeneralPanel: FC = () => {
           onChange={(theme) => setPreferences({ theme })}
         />
       </Setting>
-      <Setting label="Player Background" hint="A flat colour taken from the cover">
+      <Setting label="Player Background" hint="A Flat Colour Taken From the Cover, No Gradients">
         <Choice
           label="Player Background"
           options={BACKGROUNDS}
@@ -52,13 +51,13 @@ export const GeneralPanel: FC = () => {
               aria-label={accent}
               title={accent}
               aria-pressed={preferences.accent === accent}
-              className={`size-7 rounded-full border border-line outline-offset-2 outline-fg aria-pressed:outline-2 ${SWATCHES[accent]}`}
+              className={`size-7 rounded-full border border-line outline-offset-2 outline-accent-strong aria-pressed:outline-2 ${SWATCHES[accent]}`}
               onClick={() => setPreferences({ accent })}
             />
           ))}
         </fieldset>
       </Setting>
-      <Setting label="Open On" hint="There is no home page. Pick the tab the app opens on.">
+      <Setting label="Open On" hint="Homebeats Has No Home Page. Pick the Tab It Opens On.">
         <Choice
           label="Open On"
           options={NAMES}
@@ -86,61 +85,77 @@ export const GeneralPanel: FC = () => {
 
 const TabSettings: FC = () => {
   const { tabs, hiddenTabs } = usePreferences();
-  const move = (from: number, to: number) => {
-    const next = [...tabs];
-    const [moved] = next.splice(from, 1);
-    if (moved) next.splice(to, 0, moved);
+  const list = useRef<HTMLOListElement>(null);
+  const dragged = useRef<TabName>(undefined);
+
+  const move = (name: TabName, to: number) => {
+    if (to < 0 || to >= tabs.length || tabs[to] === name) return;
+    const next = tabs.filter((other) => other !== name);
+    next.splice(to, 0, name);
     setPreferences({ tabs: next });
   };
-  const reorder = useReorder(move);
   const toggle = (name: TabName) =>
     setPreferences({
       hiddenTabs: hiddenTabs.includes(name)
         ? hiddenTabs.filter((hidden) => hidden !== name)
         : [...hiddenTabs, name],
     });
+  /** The tab goes to the place under the mouse or the finger. */
+  const drag = ({ clientX, clientY }: PointerEvent) => {
+    if (!dragged.current) return;
+    const place = [...(list.current?.children ?? [])].findIndex((item) => {
+      const { left, right, top, bottom } = item.getBoundingClientRect();
+      return clientX > left && clientX < right && clientY > top && clientY < bottom;
+    });
+    move(dragged.current, place);
+  };
+
   return (
-    <Setting label="Tabs" hint="Drag them or use the arrows. The eye hides a tab.">
-      <ol className="flex flex-wrap gap-2">
+    <div className="border-b border-line py-3">
+      Tabs
+      <p className="text-xs text-muted">
+        Drag to Reorder. Tap to Hide.
+        <span className="sr-only"> The arrow keys move a tab too.</span>
+      </p>
+      <ol ref={list} className="mt-2.5 flex flex-wrap gap-2">
         {tabs.map((name, index) => {
           const { label, icon } = TAB_PLACES[name];
-          const hidden = hiddenTabs.includes(name);
           return (
-            <li key={name} className="chip gap-1 px-1 pointer-fine:cursor-grab" {...reorder(index)}>
-              <button
-                type="button"
-                className="p-1.5 disabled:opacity-30"
-                aria-label={`Move ${label} Left`}
-                disabled={index === 0}
-                onClick={() => move(index, index - 1)}
+            <li key={name} className="chip gap-0 p-0">
+              <span
+                className="cursor-grab touch-none self-stretch pt-2 pl-3 pointer-coarse:pt-3"
+                aria-hidden
+                onPointerDown={(event) => {
+                  dragged.current = name;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={drag}
+                onPointerUp={() => {
+                  dragged.current = undefined;
+                }}
+                onPointerCancel={() => {
+                  dragged.current = undefined;
+                }}
               >
-                <LuArrowLeft />
-              </button>
-              <span className={`flex items-center gap-1.5 ${hidden ? "opacity-45" : ""}`}>
-                {icon}
-                {label}
+                <LuEqual className="text-base text-muted" />
               </span>
               <button
                 type="button"
-                className="p-1.5"
-                aria-label={hidden ? `Show ${label}` : `Hide ${label}`}
+                className="flex min-h-[inherit] items-center gap-1.5 rounded-full pr-3 pl-1.5 aria-[pressed=false]:line-through aria-[pressed=false]:opacity-45"
+                aria-pressed={!hiddenTabs.includes(name)}
                 onClick={() => toggle(name)}
+                onKeyDown={({ key }) => {
+                  if (key === "ArrowLeft") move(name, index - 1);
+                  if (key === "ArrowRight") move(name, index + 1);
+                }}
               >
-                {hidden ? <LuEyeOff /> : <LuEye />}
-              </button>
-              <button
-                type="button"
-                className="p-1.5 disabled:opacity-30"
-                aria-label={`Move ${label} Right`}
-                disabled={index === tabs.length - 1}
-                onClick={() => move(index, index + 1)}
-              >
-                <LuArrowRight />
+                {icon}
+                {label}
               </button>
             </li>
           );
         })}
       </ol>
-    </Setting>
+    </div>
   );
 };

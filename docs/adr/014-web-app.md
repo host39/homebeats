@@ -16,7 +16,7 @@ People need a compact client for the whole library in any browser, on a phone as
 - **Favourites are a playlist** with the name "Favourites". They sync, export, and show in Subsonic players like any other playlist, without an API of their own.
 - **Many songs change one after another.** Each song has its own result, a failed one can be tried again, and leaving the screen stops the rest.
 - **The app only streams.** Offline music belongs to the native apps ([ADR-010](./010-offline-downloads.md)).
-- **No fonts from the web.** The app names Inter and Noto Serif and falls back to the fonts of the system.
+- **No fonts from the web.** Inter and Noto Serif are part of the build (`@fontsource`), so nothing asks another server for them.
 
 ## Consequences
 

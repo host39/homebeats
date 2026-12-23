@@ -8,7 +8,7 @@ import { PageTitle } from "@web/components/Layout/PageTitle";
 import { ListHeader } from "@web/components/Library/ListHeader";
 import { notify } from "@web/components/Shell/Notices";
 import { Loaded } from "@web/components/Suspense/Loaded";
-import { Suggestions } from "@web/components/Tracks/Suggestions";
+import { useSuggestions } from "@web/components/Tracks/Suggestions";
 import { plural } from "@web/format";
 import { useMutate } from "@web/hooks/useMutate";
 import {
@@ -84,11 +84,24 @@ const LyricsEditor: FC<{ track: TrackResponse; saved: string }> = ({ track, save
     leave();
   };
 
+  const suggestions = useSuggestions({
+    action: "Find Lyrics Online",
+    load: () => suggestLyrics(track.id),
+    describe: (found) => ({
+      title: `${found.title}, ${found.artist}`,
+      detail: found.lyrics.synced ? "With Times" : "Without Times",
+    }),
+    onPick: (found) => load(parseLrc(found.lyrics.text)),
+  });
+
   return (
     <>
       <PageTitle page={`Lyrics, ${track.title}`} />
       <ListHeader title={`Lyrics, ${track.title}`} back={path.album(track.albumId)}>
-        <Button onClick={leave}>Cancel</Button>
+        {suggestions.button}
+        <button type="button" className="quiet-button max-lg:hidden" onClick={leave}>
+          Cancel
+        </button>
         <Button
           variant="primary"
           disabled={save.isPending || !track.changeable}
@@ -97,18 +110,13 @@ const LyricsEditor: FC<{ track: TrackResponse; saved: string }> = ({ track, save
           Save to File
         </Button>
       </ListHeader>
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+      <p className="-mt-2 mb-3 text-muted lg:pl-11">
+        Play the Song and Press Space at the Start of Each Line. Saved as LRC Next to the Song.
+      </p>
+      <div className="mb-3">
         <Choice label="How to edit" options={MODES} value={mode} onChange={show} />
-        <Suggestions
-          action="Find Lyrics Online"
-          load={() => suggestLyrics(track.id)}
-          describe={(found) => ({
-            title: `${found.title}, ${found.artist}`,
-            detail: found.lyrics.synced ? "With Times" : "Without Times",
-          })}
-          onPick={(found) => load(parseLrc(found.lyrics.text))}
-        />
       </div>
+      {suggestions.list}
       {mode === "sync" && (
         <SyncLines
           track={track}

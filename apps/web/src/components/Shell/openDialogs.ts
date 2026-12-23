@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 export type OpenDialog =
   | { name: "add" }
   | { name: "shortcuts" }
+  | { name: "newPlaylist" }
   | { name: "playlist" | "edit" | "info" | "send"; trackId: string };
 
 let opened: OpenDialog | null = null;

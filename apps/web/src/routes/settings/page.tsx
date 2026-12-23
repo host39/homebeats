@@ -20,17 +20,17 @@ type Section = { name: string; label: string; content: (user: UserResponse) => R
 
 const SECTIONS: Section[] = [
   { name: "general", label: "General", content: () => <GeneralPanel /> },
+  { name: "library", label: "Library Folders", content: () => <LibraryPanel /> },
   ...(DEVICE_URL === undefined
     ? []
-    : [{ name: "downloads", label: "On This Device", content: () => <DownloadsPanel /> }]),
-  { name: "library", label: "Library", content: () => <LibraryPanel /> },
+    : [{ name: "downloads", label: "Offline Downloads", content: () => <DownloadsPanel /> }]),
   {
     name: "devices",
     label: "Devices and Subsonic",
     content: () => (
       <>
-        <PlayersPanel />
         <SessionsPanel />
+        <PlayersPanel />
       </>
     ),
   },
@@ -52,7 +52,7 @@ const SettingsPage: FC = () => {
   const open = sections.find(({ name }) => name === section);
   if (!open) return <Navigate to={path.settings("general")} replace />;
   return (
-    <div className="flex flex-col gap-x-10 gap-y-5 @3xl:flex-row">
+    <div className="flex flex-col gap-x-7 gap-y-5 @3xl:flex-row">
       <PageTitle page={`Settings, ${open.label}`} />
       <div className="@3xl:w-54 @3xl:shrink-0">
         <h1 className="page-heading mb-3">Settings</h1>
@@ -72,7 +72,7 @@ const SettingsPage: FC = () => {
           ))}
         </nav>
       </div>
-      <div className="max-w-2xl min-w-0 flex-1">{open.content(user)}</div>
+      <div className="min-w-0 max-w-160 flex-1 @3xl:pt-0.5">{open.content(user)}</div>
     </div>
   );
 };

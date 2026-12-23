@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchAlbums, fetchArtist, fetchTracks, WHOLE } from "@web/api/library";
 import { PageTitle } from "@web/components/Layout/PageTitle";
 import { AlbumGrid } from "@web/components/Library/AlbumGrid";
-import { BackButton, ListHeader } from "@web/components/Library/ListHeader";
-import { PlayButtons } from "@web/components/Library/PlayButtons";
+import { BackButton } from "@web/components/Library/ListHeader";
+import { PlayAll, ShuffleAll } from "@web/components/Library/PlayButtons";
 import { Menu } from "@web/components/Menu/Menu";
 import { Loaded } from "@web/components/Suspense/Loaded";
 import { rows, TrackList } from "@web/components/Tracks/TrackList";
@@ -32,22 +32,25 @@ export const ArtistView: FC<{ id: string }> = ({ id }) => {
       {artist.data && (
         <>
           <PageTitle page={artist.data.name} />
-          <BackButton to={path.artists} className="xl:hidden" />
-          <ListHeader
-            title={artist.data.name}
-            detail={
-              tracks.data &&
-              `${plural(artist.data.albumCount, "Album")} · ${plural(tracks.data.total, "Song")}`
-            }
-          >
-            <PlayButtons tracks={songs} />
+          <header className="mb-4 flex flex-wrap items-center gap-2 max-sm:gap-y-3">
+            <BackButton to={path.artists} className="mr-0 xl:hidden" />
+            <div className="mr-auto min-w-0 max-sm:flex-1">
+              <h1 className="page-heading xl:text-[28px]">{artist.data.name}</h1>
+              <p className="mt-1 text-[13px] text-muted">
+                {plural(artist.data.albumCount, "Album")} · {plural(artist.data.trackCount, "Song")}
+              </p>
+            </div>
+            <div className="flex gap-2 max-sm:order-last max-sm:w-full max-sm:flex-row-reverse max-sm:justify-end">
+              <ShuffleAll tracks={songs} />
+              <PlayAll tracks={songs} label="Play All" />
+            </div>
             {keeping.length > 0 && (
               <Menu label={`Actions for ${artist.data.name}`} items={keeping} />
             )}
-          </ListHeader>
+          </header>
           {albums.data && albums.data.items.length > 0 && (
             <section className="mb-6" aria-label="Albums">
-              <AlbumGrid albums={albums.data.items} />
+              <AlbumGrid albums={albums.data.items} songs />
             </section>
           )}
           <h2 className="section-heading mb-1">Songs</h2>

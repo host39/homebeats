@@ -1,7 +1,7 @@
-import type { FC } from "react";
+import type { FC, ReactNode } from "react";
 
 type SwitchProps = {
-  label: string;
+  label: ReactNode;
   hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -9,7 +9,7 @@ type SwitchProps = {
 
 /** A setting that is on or off. */
 export const Switch: FC<SwitchProps> = ({ label, hint, checked, onChange }) => (
-  <label className="setting-row">
+  <label className="setting-row flex-nowrap">
     <span>
       {label}
       {hint && <span className="block text-xs text-muted">{hint}</span>}

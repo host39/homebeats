@@ -83,6 +83,7 @@ const EditSongs: FC<{ tracks: TrackResponse[] }> = ({ tracks }) => {
     };
   }, []);
 
+  const albums = new Set(tracks.map((track) => track.albumId));
   const changes = tagChanges(before, values);
   const changed = SHARED_FIELDS.filter(({ name }) => name in changes);
   const chosen = tracks.filter((track) => !left.has(track.id));
@@ -121,14 +122,19 @@ const EditSongs: FC<{ tracks: TrackResponse[] }> = ({ tracks }) => {
   return (
     <>
       <PageTitle page="Edit Tags" />
-      <ListHeader title={`Edit ${plural(tracks.length, "Song")}`} back={path.albums}>
+      <ListHeader
+        title={`Edit ${plural(tracks.length, "Song")}${albums.size === 1 ? `, ${tracks[0]?.album}` : ""}`}
+        back={path.albums}
+      >
         {finished ? (
           <Button variant="primary" onClick={leave}>
             Done
           </Button>
         ) : (
           <>
-            <Button onClick={leave}>{running ? "Stop" : "Cancel"}</Button>
+            <button type="button" className="quiet-button" onClick={leave}>
+              {running ? "Stop" : "Cancel"}
+            </button>
             <Button
               type="submit"
               form="edit-songs"
@@ -151,7 +157,7 @@ const EditSongs: FC<{ tracks: TrackResponse[] }> = ({ tracks }) => {
           }}
         >
           <fieldset disabled={running || done > 0} className="flex flex-col gap-3">
-            <p className="text-xs text-muted">Only the fields you change are written.</p>
+            <p className="text-xs text-muted">Only the Fields You Change Are Written</p>
             {SHARED_FIELDS.map(({ name, label, numeric }) => (
               <Field
                 key={name}
@@ -164,7 +170,7 @@ const EditSongs: FC<{ tracks: TrackResponse[] }> = ({ tracks }) => {
               />
             ))}
             <Switch
-              label="Find Lyrics for Songs Without Them"
+              label="Fetch Lyrics for Songs Without Them"
               checked={withLyrics}
               onChange={setWithLyrics}
             />

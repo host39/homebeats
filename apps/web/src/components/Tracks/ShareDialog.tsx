@@ -1,30 +1,36 @@
 import type { ShareKind, ShareResponse, TrackResponse } from "@homebeats/contracts";
 import { saveFile } from "@web/api/files";
 import { createShare } from "@web/api/sharing";
+import { Artwork } from "@web/components/Artwork/Artwork";
 import Button from "@web/components/Button/Button";
 import { Dialog } from "@web/components/Dialog/Dialog";
-import { Choice } from "@web/components/Form/Choice";
+import { ChipSelect } from "@web/components/Form/ChipSelect";
+import { Setting } from "@web/components/Form/Choice";
 import { CopyLink } from "@web/components/Form/CopyLink";
 import { Switch } from "@web/components/Form/Switch";
-import { Tabs } from "@web/components/Menu/Tabs";
+import { Pills } from "@web/components/Menu/Tabs";
+import { notify } from "@web/components/Shell/Notices";
 import { day, fileFormat, fileName, fileSize } from "@web/format";
 import { useServer } from "@web/hooks/useDevice";
 import { useMutate } from "@web/hooks/useMutate";
 import { downloadUrl, getTicket } from "@web/player/ticket";
 import path from "@web/routes/path";
 import { type FC, useState } from "react";
-import { LuSend } from "react-icons/lu";
+import { TbPlaylist } from "react-icons/tb";
 
 type ShareDialogProps = {
   kind: ShareKind;
   id: string;
   name: string;
+  /** For example the artist and the length. */
+  detail: string;
   /** A single song can also be sent as a file. */
   track?: TrackResponse;
   onClose: () => void;
 };
 
-const TABS = { link: "Share Link", file: "Send File" };
+const TITLES = { track: "Send a Song", album: "Send an Album", playlist: "Send a Playlist" };
+const WAYS = { link: "Share Link", file: "Send File" };
 const DAYS = { 1: "1 Day", 7: "7 Days", 30: "30 Days" };
 
 export function shareLink(server: string, share: ShareResponse): string {
@@ -48,70 +54,100 @@ async function sendFile(track: TrackResponse): Promise<void> {
   }
 }
 
-export const ShareDialog: FC<ShareDialogProps> = ({ kind, id, name, track, onClose }) => {
-  const [tab, setTab] = useState<keyof typeof TABS>("link");
-  return (
-    <Dialog title={`Send ${name}`} onClose={onClose}>
-      {track && <Tabs tabs={TABS} value={tab} onChange={setTab} />}
-      {track && tab === "file" ? <SendFile track={track} /> : <ShareLink kind={kind} id={id} />}
-    </Dialog>
-  );
-};
-
-/** A link that plays the music without an account. */
-const ShareLink: FC<{ kind: ShareKind; id: string }> = ({ kind, id }) => {
-  const [days, setDays] = useState<`${keyof typeof DAYS}`>("7");
+/** A link that plays the music without an account, or the file of a song. */
+export const ShareDialog: FC<ShareDialogProps> = ({ kind, id, name, detail, track, onClose }) => {
+  const [way, setWay] = useState<keyof typeof WAYS>("link");
+  const [days, setDays] = useState("7");
   const [downloadable, setDownloadable] = useState(false);
   const server = useServer();
   const share = useMutate(
     () => createShare({ kind, subjectId: id, days: Number(days), downloadable }),
     ["shares"]
   );
-  if (share.data) {
-    return (
-      <>
-        <CopyLink label="Link" link={shareLink(server, share.data)} />
-        <p className="mt-3 text-muted">
-          It works until {day(share.data.expiresAt)}. You can end it earlier in Settings.
-        </p>
-      </>
-    );
-  }
-  return (
-    <>
-      <p className="text-muted">
-        Anyone with the link can play this without an account. Share only what you may share.
-      </p>
-      <p className="field-label mt-4 mb-1.5">The Link Works For</p>
-      <Choice label="The link works for" options={DAYS} value={days} onChange={setDays} />
-      <Switch label="Allow Download" checked={downloadable} onChange={setDownloadable} />
-      <div className="mt-5 flex justify-end">
-        <Button
-          variant="primary"
-          disabled={share.isPending}
-          onClick={() => share.mutate(undefined)}
-        >
-          Create Link
-        </Button>
-      </div>
-    </>
-  );
-};
+  const send = useMutate(async () => {
+    if (track) await sendFile(track);
+  }, []);
 
-const SendFile: FC<{ track: TrackResponse }> = ({ track }) => {
-  const send = useMutate(() => sendFile(track), []);
+  const copy = async () => {
+    const created = await share.mutateAsync(undefined);
+    // Some browsers refuse this so long after the click. The link then shows below.
+    await navigator.clipboard.writeText(shareLink(server, created));
+    notify(`Link copied. It works until ${day(created.expiresAt)}.`);
+    onClose();
+  };
+  const action =
+    way === "link" ? (
+      <Button
+        variant="primary"
+        disabled={share.isPending}
+        onClick={() => void copy().catch(() => undefined)}
+      >
+        Copy Link
+      </Button>
+    ) : (
+      <Button variant="primary" disabled={send.isPending} onClick={() => send.mutate(undefined)}>
+        {send.isPending ? "Getting the File" : "Send File"}
+      </Button>
+    );
+
   return (
-    <>
-      <p className="text-muted">
-        The original file, {fileFormat(track)}, {fileSize(track.size)}. Send only what you may
-        share.
-      </p>
-      <div className="mt-5 flex justify-end">
-        <Button variant="primary" disabled={send.isPending} onClick={() => send.mutate(undefined)}>
-          <LuSend aria-hidden />
-          {send.isPending ? "Getting the File" : "Send File"}
-        </Button>
+    <Dialog
+      title={TITLES[kind]}
+      onClose={onClose}
+      phone="bare"
+      action={share.data ? undefined : action}
+    >
+      <div className="mb-3 flex items-center gap-3">
+        {kind === "playlist" ? (
+          <span className="flex size-13 items-center justify-center rounded-md bg-canvas text-xl text-muted">
+            <TbPlaylist aria-hidden />
+          </span>
+        ) : (
+          <Artwork
+            of={kind === "track" ? "tracks" : "albums"}
+            id={id}
+            size={52}
+            className="size-13"
+          />
+        )}
+        <div className="min-w-0">
+          <p className="truncate font-semibold">
+            <span className="sm:hidden">Send </span>
+            {name}
+          </p>
+          <p className="truncate text-muted">{detail}</p>
+        </div>
       </div>
-    </>
+      {track && !share.data && <Pills options={WAYS} value={way} onChange={setWay} />}
+      {share.data ? (
+        <>
+          <CopyLink label="Link" link={shareLink(server, share.data)} />
+          <p className="mt-3 text-muted">It works until {day(share.data.expiresAt)}.</p>
+        </>
+      ) : way === "link" ? (
+        <>
+          <Setting label="Link Works For">
+            <ChipSelect label="Link works for" options={DAYS} value={days} onChange={setDays} />
+          </Setting>
+          <Switch
+            label={
+              <>
+                Allow Download<span className="max-sm:hidden">, Not Just Listening</span>
+              </>
+            }
+            checked={downloadable}
+            onChange={setDownloadable}
+          />
+        </>
+      ) : (
+        track && (
+          <Setting label="Original File">
+            <span className="text-muted">
+              {fileFormat(track)}, {fileSize(track.size)}
+            </span>
+          </Setting>
+        )
+      )}
+    </Dialog>
   );
 };
