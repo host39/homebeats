@@ -131,6 +131,7 @@ See [docs/env.md](./docs/env.md) for the full reference. `make setup` copies `ap
 - **Native apps**: [docs/adr/015-native-apps.md](./docs/adr/015-native-apps.md) (the web app in a window, music on the device)
 - **Play history**: [docs/adr/016-play-history.md](./docs/adr/016-play-history.md) (encrypted end to end, and what the server can still read)
 - **Environment variables**: [docs/env.md](./docs/env.md)
+- **Data on the server**: [docs/server-data.md](./docs/server-data.md) (every stored field, and what encryption covers)
 - **OpenAPI / Swagger**: [docs/openapi.md](./docs/openapi.md)
 - [Deploy the API container](./docs/deployment-container.md) with PostgreSQL and a reverse proxy for TLS
 - **Shared conventions** (what flows from this template to other repos, and how): [docs/template/README.md](https://github.com/atb00ker/template-rust-init/blob/main/docs/template/README.md)
