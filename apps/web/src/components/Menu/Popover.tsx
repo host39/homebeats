@@ -1,3 +1,4 @@
+import { swipeDown } from "@web/components/Dialog/swipeDown";
 import { type FC, type HTMLAttributes, type ReactNode, useId, useRef } from "react";
 
 type PopoverProps = {
@@ -13,7 +14,7 @@ type PopoverProps = {
 const GAP = 4;
 const EDGE = 8;
 
-/** An icon that opens a small panel next to it, above everything else. */
+/** An icon that opens a small panel next to it. On a phone the panel is a sheet at the bottom. */
 export const Popover: FC<PopoverProps> = ({ label, icon, width, height, panel, children }) => {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -50,8 +51,10 @@ export const Popover: FC<PopoverProps> = ({ label, icon, width, height, panel, c
         aria-label={label}
         style={{ width }}
         className="popover-panel fixed inset-auto m-0 p-4"
+        {...swipeDown(() => popover.current?.hidePopover())}
         {...panel}
       >
+        <span aria-hidden className="sheet-grip" />
         {children}
       </div>
     </>

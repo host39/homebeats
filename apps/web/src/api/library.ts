@@ -20,6 +20,8 @@ import {
 import { apiFetch, send, withQuery } from "@web/api/client";
 
 const V1 = "/api/v1";
+/** Answers the same from the music that is kept on this device. Native apps only. */
+const KEPT = "/device/library";
 const track = detailsResponseSchema(trackResponseSchema);
 const edited = detailsResponseSchema(editedTracksResponseSchema);
 
@@ -29,9 +31,19 @@ export type TrackFilter = {
   albumId?: string;
   artistId?: string;
   folder?: string;
+  /** The end of the file's name, such as `flac`. */
+  format?: string;
   order?: TrackOrder;
+  /** Only music that is kept on this device. */
+  kept?: boolean;
 };
-export type AlbumFilter = { search?: string; artistId?: string; order?: AlbumOrder };
+export type AlbumFilter = {
+  search?: string;
+  artistId?: string;
+  year?: string;
+  order?: AlbumOrder;
+  kept?: boolean;
+};
 
 /** Where a cover comes from. */
 export type ArtworkOf = "tracks" | "albums";
@@ -52,16 +64,19 @@ export async function fetchArtist(id: string) {
   return (await apiFetch(`${V1}/artists/${id}`, detailsResponseSchema(artistResponseSchema))).data;
 }
 
-export function fetchAlbums(filter: AlbumFilter & Page) {
-  return apiFetch(withQuery(`${V1}/albums`, filter), listResponseSchema(albumResponseSchema));
+export function fetchAlbums({ kept, ...filter }: AlbumFilter & Page) {
+  return apiFetch(
+    withQuery(`${kept ? KEPT : V1}/albums`, filter),
+    listResponseSchema(albumResponseSchema)
+  );
 }
 
 export async function fetchAlbum(id: string) {
   return (await apiFetch(`${V1}/albums/${id}`, detailsResponseSchema(albumResponseSchema))).data;
 }
 
-export function fetchTracks({ folder, ...filter }: TrackFilter & Page) {
-  const path = withQuery(`${V1}/tracks`, filter);
+export function fetchTracks({ folder, kept, ...filter }: TrackFilter & Page) {
+  const path = withQuery(`${kept ? KEPT : V1}/tracks`, filter);
   // An empty folder is the music folder itself, not "any folder".
   const query = folder === undefined ? "" : `&folder=${encodeURIComponent(folder)}`;
   return apiFetch(`${path}${query}`, listResponseSchema(trackResponseSchema));
@@ -85,9 +100,9 @@ export async function deleteTrack(id: string) {
   await send(`${V1}/tracks/${id}`, { method: "DELETE" });
 }
 
-export async function uploadTrack(file: File) {
+export async function uploadTrack(file: File, onProgress: (part: number) => void) {
   const path = withQuery(`${V1}/tracks`, { fileName: file.name });
-  const response = await send(path, { method: "POST", body: file });
+  const response = await send(path, { method: "POST", body: file, onProgress });
   return { created: response.status === 201, track: track.parse(await response.json()).data };
 }
 

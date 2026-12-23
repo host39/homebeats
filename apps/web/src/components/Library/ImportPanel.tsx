@@ -24,6 +24,9 @@ const ITEM_STATUS: Record<ImportItemStatus, string> = {
 
 const isOpen = ({ status }: ImportResponse) => status === "waiting" || status === "running";
 
+/** The button that sends the form stands outside of it. */
+export const IMPORT_FORM = "import-form";
+
 /** Fetches music from websites, on servers that are set up for it. */
 export const ImportPanel: FC = () => {
   const client = useQueryClient();
@@ -46,14 +49,15 @@ export const ImportPanel: FC = () => {
   return (
     <>
       <form
-        className="flex flex-col gap-3"
+        id={IMPORT_FORM}
         onSubmit={(event) => {
           event.preventDefault();
-          start.mutate(undefined, { onSuccess: () => setAddress("") });
+          if (!start.isPending) start.mutate(undefined, { onSuccess: () => setAddress("") });
         }}
       >
         <Field
           label="Link"
+          hint="Import only music you may copy."
           type="url"
           required
           placeholder="https://"
@@ -61,12 +65,6 @@ export const ImportPanel: FC = () => {
           onChange={(event) => setAddress(event.currentTarget.value)}
         />
         <Switch label="The Whole Album or Playlist" checked={wholeList} onChange={setWholeList} />
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-xs text-muted">Import only music you may copy.</p>
-          <Button type="submit" variant="primary" disabled={start.isPending}>
-            Import
-          </Button>
-        </div>
       </form>
       <ul className="mt-4 flex flex-col gap-4">
         {imports.data?.map((job) => (

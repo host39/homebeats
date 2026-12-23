@@ -3,12 +3,13 @@ import { Artwork } from "@web/components/Artwork/Artwork";
 import type { MenuItem } from "@web/components/Menu/Menu";
 import { TrackMenu } from "@web/components/Tracks/TrackMenu";
 import { clock, day, fileFormat, fileName, fileSize } from "@web/format";
+import { useKeptTracks } from "@web/hooks/useKeep";
 import { useReorder } from "@web/hooks/useReorder";
 import { playTracks, togglePlay, usePlayer } from "@web/player/player";
 import { current } from "@web/player/queue";
 import path from "@web/routes/path";
 import type { FC, ReactNode } from "react";
-import { LuMusic } from "react-icons/lu";
+import { LuChartNoAxesColumn, LuCircleArrowDown, LuEqual, LuMusic } from "react-icons/lu";
 import { Link } from "react-router-dom";
 
 export type Row = {
@@ -27,6 +28,8 @@ type TrackListProps = {
   columns: Column[];
   /** Entries before the usual ones of a row's menu. */
   menu?: (index: number) => MenuItem[];
+  /** Marks songs that are on this device. */
+  showKept?: boolean;
   /** Lets rows be dragged to another place. */
   onMove?: (from: number, to: number) => void;
 };
@@ -71,9 +74,25 @@ function cell(column: Column, track: TrackResponse): ReactNode {
   }
 }
 
+/** Shows a mouse that the row can be dragged. The row's menu does the same for the rest. */
+export const Grip: FC<{ className?: string }> = ({ className = "" }) => (
+  <LuEqual
+    className={`hidden shrink-0 cursor-grab text-base text-muted pointer-fine:block ${className}`}
+    aria-hidden
+  />
+);
+
 /** Songs in order, as a table. Playing one queues the whole list. */
-export const TrackList: FC<TrackListProps> = ({ rows, lead = "cover", columns, menu, onMove }) => {
+export const TrackList: FC<TrackListProps> = ({
+  rows,
+  lead = "cover",
+  columns,
+  menu,
+  onMove,
+  showKept,
+}) => {
   const playingId = usePlayer((state) => current(state.queue)?.track.id);
+  const kept = useKeptTracks();
   const reorder = useReorder(onMove ?? (() => undefined));
   const start = (index: number, active: boolean) => {
     if (active) togglePlay();
@@ -85,21 +104,28 @@ export const TrackList: FC<TrackListProps> = ({ rows, lead = "cover", columns, m
   };
   const leads = {
     cover: (track: TrackResponse) => (
-      <Artwork of="tracks" id={track.id} size={44} className="size-10 @2xl:size-8" />
+      <Artwork of="tracks" id={track.id} size={44} className="size-11 @2xl:size-7.5" />
     ),
-    file: () => <LuMusic className="shrink-0 text-muted" aria-hidden />,
+    file: () => <LuMusic className="shrink-0 text-muted max-lg:mx-1 max-lg:text-lg" aria-hidden />,
     place: (_: TrackResponse, index: number) => (
       <span className="w-6 shrink-0 text-muted tabular-nums">{index + 1}</span>
     ),
     number: (track: TrackResponse) => (
-      <span className="w-6 shrink-0 text-muted tabular-nums">{track.trackNumber}</span>
+      <span className="w-6 shrink-0 text-muted tabular-nums">
+        {track.id === playingId ? (
+          <LuChartNoAxesColumn className="text-base" aria-label="Playing" />
+        ) : (
+          track.trackNumber
+        )}
+      </span>
     ),
   };
   return (
     <>
       <div className="song-head" aria-hidden>
+        {onMove && <Grip className="invisible" />}
         <span className="flex flex-[1.3] gap-3">
-          <span className={{ cover: "w-8", file: "w-3.5", place: "w-6", number: "w-6" }[lead]}>
+          <span className={{ cover: "w-7.5", file: "w-3.5", place: "w-6", number: "w-6" }[lead]}>
             {(lead === "place" || lead === "number") && "#"}
           </span>
           {lead === "file" ? "File" : "Title"}
@@ -110,7 +136,8 @@ export const TrackList: FC<TrackListProps> = ({ rows, lead = "cover", columns, m
           </span>
         ))}
         <span className="w-12 text-right">Length</span>
-        <span className="w-10" />
+        {showKept && kept.size > 0 && <span className="w-4" />}
+        <span className="-mr-2 w-10" />
       </div>
       <ol>
         {rows.map(({ key, track }, index) => {
@@ -118,9 +145,11 @@ export const TrackList: FC<TrackListProps> = ({ rows, lead = "cover", columns, m
           return (
             <li
               key={key}
+              data-track={track.id}
               className="song-row [contain-intrinsic-height:2.5rem] [content-visibility:auto]"
               {...(onMove ? reorder(index) : {})}
             >
+              {onMove && <Grip />}
               <button
                 type="button"
                 onClick={() => start(index, active)}
@@ -129,12 +158,14 @@ export const TrackList: FC<TrackListProps> = ({ rows, lead = "cover", columns, m
               >
                 {leads[lead](track, index)}
                 <span className="min-w-0">
-                  <span className="block truncate">
+                  <span
+                    className={`block truncate ${lead === "number" ? "" : "max-lg:font-semibold"}`}
+                  >
                     {lead === "file" ? fileName(track) : track.title}
                   </span>
-                  {lead !== "file" && (
+                  {lead !== "number" && (
                     <span className="block truncate text-xs font-normal text-muted @2xl:hidden">
-                      {track.artist}
+                      {lead === "file" ? clock(track.durationMs / 1000) : track.artist}
                     </span>
                   )}
                 </span>
@@ -144,10 +175,20 @@ export const TrackList: FC<TrackListProps> = ({ rows, lead = "cover", columns, m
                   {cell(column, track)}
                 </span>
               ))}
-              <span className="w-12 text-right text-muted tabular-nums">
+              <span
+                className={`w-12 text-right text-muted tabular-nums ${lead === "file" ? "max-lg:hidden" : ""}`}
+              >
                 {clock(track.durationMs / 1000)}
               </span>
-              <TrackMenu track={track} before={menu?.(index)} />
+              {showKept && kept.has(track.id) && (
+                <LuCircleArrowDown
+                  className="shrink-0 text-base text-ok"
+                  aria-label="On This Device"
+                />
+              )}
+              <div className="row-menu -mr-2">
+                <TrackMenu track={track} before={menu?.(index)} />
+              </div>
             </li>
           );
         })}

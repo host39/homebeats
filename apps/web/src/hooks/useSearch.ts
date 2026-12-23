@@ -19,7 +19,7 @@ export function useSearch(text: string) {
     enabled: query !== "",
     placeholderData: keepPreviousData,
   });
-  const { artists = [], albums = [], tracks = [] } = (query && found.data) || {};
-  const nothing = found.data !== undefined && artists.length + albums.length + tracks.length === 0;
-  return { query, found, artists, albums, tracks, nothing };
+  const results = query ? found.data : undefined;
+  const nothing = results !== undefined && Object.values(results).every((list) => !list.length);
+  return { query, found, results, nothing };
 }

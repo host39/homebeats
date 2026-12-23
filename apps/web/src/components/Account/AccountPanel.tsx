@@ -26,19 +26,23 @@ export const AccountPanel: FC<{ user: UserResponse }> = ({ user }) => {
 const PasswordDialog: FC<{ onClose: () => void }> = ({ onClose }) => {
   const { busy, problem, run } = useAsync();
   return (
-    <Dialog title="Change Password" onClose={onClose}>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          void run(async () => {
-            await changePassword(String(data.get("current")), String(data.get("next")));
-            notify("Password changed. Other devices have to sign in again.");
-            onClose();
-          });
-        }}
-      >
+    <Dialog
+      title="Change Password"
+      onClose={onClose}
+      onSubmit={(data) =>
+        void run(async () => {
+          await changePassword(String(data.get("current")), String(data.get("next")));
+          notify("Password changed. Other devices have to sign in again.");
+          onClose();
+        })
+      }
+      action={
+        <Button type="submit" variant="primary" disabled={busy}>
+          Change Password
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
         <Field
           label="Current Password"
           name="current"
@@ -56,10 +60,7 @@ const PasswordDialog: FC<{ onClose: () => void }> = ({ onClose }) => {
           required
         />
         <Problem text={problem} />
-        <Button type="submit" variant="primary" disabled={busy}>
-          Change Password
-        </Button>
-      </form>
+      </div>
     </Dialog>
   );
 };

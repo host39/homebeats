@@ -4,8 +4,10 @@ import { fetchLibrary, startScan } from "@web/api/library";
 import { useUser } from "@web/auth/session";
 import { Panel } from "@web/components/Account/Panel";
 import Button from "@web/components/Button/Button";
+import { Setting } from "@web/components/Form/Choice";
+import { Problem } from "@web/components/Form/Problem";
 import { Loaded } from "@web/components/Suspense/Loaded";
-import { fileSize, plural } from "@web/format";
+import { ago, fileSize, plural } from "@web/format";
 import { useMutate } from "@web/hooks/useMutate";
 import type { FC } from "react";
 
@@ -21,34 +23,34 @@ export const LibraryPanel: FC = () => {
   const scan = useMutate(startScan, ["library"]);
   const { data } = library;
   return (
-    <Panel title="Library">
+    <Panel title="Library Folders">
       <Loaded of={library}>
         {data && (
-          <>
-            <p className="text-sm">
-              {plural(data.trackCount, "song")}, {plural(data.albumCount, "album")},{" "}
-              {plural(data.artistCount, "artist")}, {fileSize(data.size)}
-            </p>
-            <p role="status" className="mt-1 text-sm text-muted">
-              {data.scan.running && "Looking for changes in the music folder."}
-              {!data.scan.running &&
-                data.scan.finishedAt &&
-                `Last checked ${new Date(data.scan.finishedAt).toLocaleString()}.`}{" "}
-              {data.scan.problem}{" "}
-              {data.scan.unreadable > 0 &&
-                `${plural(data.scan.unreadable, "file")} cannot be read.`}
-            </p>
+          <Setting
+            label="Music"
+            hint={
+              <span role="status">
+                Server Music Directory · {plural(data.trackCount, "Song")} · {fileSize(data.size)}
+                {data.scan.running && " · Scanning"}
+                {!data.scan.running &&
+                  data.scan.finishedAt &&
+                  ` · Scanned ${ago(data.scan.finishedAt)}`}
+                {data.scan.unreadable > 0 &&
+                  ` · ${plural(data.scan.unreadable, "File")} Cannot Be Read`}
+              </span>
+            }
+          >
             {hasRole(user.role, "manager") && (
               <Button
-                className="mt-4"
                 disabled={data.scan.running || scan.isPending}
                 onClick={() => scan.mutate(undefined)}
               >
-                Check the Folder Now
+                Rescan
               </Button>
             )}
-          </>
+          </Setting>
         )}
+        <Problem text={data?.scan.problem} />
       </Loaded>
     </Panel>
   );

@@ -6,10 +6,10 @@ export const TAG_FIELDS = [
   { name: "artist", label: "Artist", numeric: false },
   { name: "album", label: "Album", numeric: false },
   { name: "albumArtist", label: "Album Artist", numeric: false },
-  { name: "genre", label: "Genre", numeric: false },
+  { name: "trackNumber", label: "Track", numeric: true },
   { name: "year", label: "Year", numeric: true },
-  { name: "trackNumber", label: "Track Number", numeric: true },
-  { name: "discNumber", label: "Disc Number", numeric: true },
+  { name: "genre", label: "Genre", numeric: false },
+  { name: "discNumber", label: "Disc", numeric: true },
 ] as const;
 
 export type TagName = (typeof TAG_FIELDS)[number]["name"];

@@ -9,16 +9,20 @@ type ListHeaderProps = {
   /** Where the arrow beside the title goes when there is no screen before this one. */
   back?: string;
   children?: ReactNode;
+  /** The screen of a tab. Smaller windows show the tab alone, without a title and buttons. */
+  top?: boolean;
 };
 
-export const ListHeader: FC<ListHeaderProps> = ({ title, detail, back, children }) => (
-  <header className="mb-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+export const ListHeader: FC<ListHeaderProps> = ({ title, detail, back, children, top }) => (
+  <header
+    className={`mb-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2 ${top ? "max-xl:sr-only" : ""}`}
+  >
     {back && <BackButton to={back} />}
     <div className="mr-auto flex min-w-0 flex-wrap items-baseline gap-x-2.5">
       <h1 className="page-heading">{title}</h1>
       {detail && <p className="text-muted">{detail}</p>}
     </div>
-    {children}
+    {top ? <div className="contents max-xl:hidden">{children}</div> : children}
   </header>
 );
 

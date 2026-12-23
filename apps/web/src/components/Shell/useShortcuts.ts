@@ -1,6 +1,9 @@
+import { describe } from "@web/api/client";
+import { fetchTrack } from "@web/api/library";
+import { notify } from "@web/components/Shell/Notices";
 import { closeDialog, openDialog } from "@web/components/Shell/openDialogs";
 import { useFavourite } from "@web/hooks/useFavourite";
-import { seekBy, skipNext, skipPrevious, togglePlay, usePlayer } from "@web/player/player";
+import { enqueue, seekBy, skipNext, skipPrevious, togglePlay, usePlayer } from "@web/player/player";
 import { current } from "@web/player/queue";
 import { setPreferences, usePreferences } from "@web/preferences";
 import path from "@web/routes/path";
@@ -35,6 +38,14 @@ function isSearchKey({ ctrlKey, metaKey, key }: KeyboardEvent): boolean {
   return (ctrlKey || metaKey) && key.toLowerCase() === "k";
 }
 
+/** The song in the row under the focus or the pointer. */
+function rowTrack(): string | undefined {
+  const row =
+    document.activeElement?.closest<HTMLElement>("[data-track]") ??
+    document.querySelector<HTMLElement>("[data-track]:hover");
+  return row?.dataset.track;
+}
+
 /** The keys of the whole app. `ShortcutsDialog` lists them. */
 export function useShortcuts(): void {
   const navigate = useNavigate();
@@ -45,7 +56,14 @@ export function useShortcuts(): void {
 
   useEffect(() => {
     const ofTrack = (name: "playlist" | "edit") => () => {
-      if (trackId) openDialog({ name, trackId });
+      const id = rowTrack() ?? trackId;
+      if (id) openDialog({ name, trackId: id });
+    };
+    const addToQueue = async () => {
+      const id = rowTrack() ?? trackId;
+      if (!id) return;
+      enqueue([await fetchTrack(id)], "last");
+      notify("Added to the queue");
     };
     const actions: Record<string, () => void> = {
       " ": togglePlay,
@@ -64,6 +82,7 @@ export function useShortcuts(): void {
       L: ofTrack("playlist"),
       e: ofTrack("edit"),
       f: favourite.toggle,
+      q: () => void addToQueue().catch((error: unknown) => notify(describe(error))),
     };
     const search = () => {
       closeDialog();

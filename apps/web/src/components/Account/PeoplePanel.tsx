@@ -153,24 +153,23 @@ const InviteDialog: FC<InviteDialogProps> = ({ onClose, onInvited }) => {
   const [username, setUsername] = useState("");
   const send = useMutate((name: string) => invite(name, "user"), ["people"]);
   return (
-    <Dialog title="Invite Someone" onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          send.mutate(username, { onSuccess: onInvited });
-        }}
-      >
-        <Field
-          label="Username"
-          required
-          autoCapitalize="none"
-          value={username}
-          onChange={(event) => setUsername(event.currentTarget.value)}
-        />
-        <Button type="submit" variant="primary" className="mt-5" disabled={send.isPending}>
+    <Dialog
+      title="Invite Someone"
+      onClose={onClose}
+      onSubmit={() => send.mutate(username, { onSuccess: onInvited })}
+      action={
+        <Button type="submit" variant="primary" disabled={send.isPending}>
           Create Link
         </Button>
-      </form>
+      }
+    >
+      <Field
+        label="Username"
+        required
+        autoCapitalize="none"
+        value={username}
+        onChange={(event) => setUsername(event.currentTarget.value)}
+      />
     </Dialog>
   );
 };

@@ -48,6 +48,8 @@ pub enum TrackSort {
     Album,
     Title,
     Added,
+    /// Titles with every searched word first, then the order of `Album`.
+    Match,
     Random,
 }
 

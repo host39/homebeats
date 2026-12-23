@@ -26,7 +26,15 @@ export const DeleteHistory: FC<{ onClose: () => void }> = ({ onClose }) => {
     onClose();
   };
   return (
-    <Dialog title="Delete History" onClose={onClose}>
+    <Dialog
+      title="Delete History"
+      onClose={onClose}
+      action={
+        <Button variant="danger" disabled={busy} onClick={() => void run(remove)}>
+          Delete
+        </Button>
+      }
+    >
       {isOpen && <Choice label="Period" options={PERIODS} value={period} onChange={setPeriod} />}
       <p className="mt-3 text-sm text-muted">
         {status === "off"
@@ -34,12 +42,6 @@ export const DeleteHistory: FC<{ onClose: () => void }> = ({ onClose }) => {
           : "It is deleted on the server and on all your devices. This cannot be undone."}
       </p>
       <Problem text={problem} />
-      <div className="mt-5 flex justify-end gap-3">
-        <Button onClick={onClose}>Cancel</Button>
-        <Button variant="danger" disabled={busy} onClick={() => void run(remove)}>
-          Delete
-        </Button>
-      </div>
     </Dialog>
   );
 };

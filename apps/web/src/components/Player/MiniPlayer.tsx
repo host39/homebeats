@@ -24,7 +24,7 @@ export const MiniPlayer: FC = () => {
       <Link to={path.playing} className="flex min-w-0 flex-1 items-center gap-3 py-2.5">
         <Artwork of="tracks" id={track.id} size={44} className="size-11" />
         <span className="min-w-0">
-          <span className="block truncate font-semibold">{track.title}</span>
+          <span className="block truncate text-[15px] font-semibold">{track.title}</span>
           <span className="block truncate text-xs text-muted">{track.artist}</span>
         </span>
       </Link>

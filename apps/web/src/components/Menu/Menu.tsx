@@ -8,13 +8,16 @@ export type MenuItem = {
   icon: ReactNode;
   /** What it does, or where it goes. */
   action: (() => void) | string;
+  className?: string;
+  /** Below a line, away from the others. */
+  apart?: boolean;
 };
 
 const WIDTH = 232;
 const ITEM_HEIGHT = 44;
 const HEADER_HEIGHT = 64;
 const ITEM_CLASSES =
-  "flex min-h-11 w-full items-center gap-3.5 rounded-md px-3 text-left text-sm font-normal text-fg hover:bg-hover focus:bg-hover focus:outline-none";
+  "flex min-h-11 w-full items-center gap-3.5 rounded-md px-3 text-left text-sm font-normal text-fg hover:bg-hover focus:bg-hover focus:outline-none max-sm:min-h-13 max-sm:gap-4 max-sm:text-[15px] [&>svg]:shrink-0 [&>svg]:text-lg max-sm:[&>svg]:text-2xl";
 
 type MenuProps = {
   label: string;
@@ -52,13 +55,14 @@ export const Menu: FC<MenuProps> = ({ label, items, header }) => (
     }}
   >
     {header}
-    {items.map(({ label: text, icon, action }) =>
-      typeof action === "string" ? (
+    {items.map(({ label: text, icon, action, className = "", apart }) => {
+      const classes = `${ITEM_CLASSES} ${className} ${apart ? "relative mt-3 before:absolute before:inset-x-0 before:-top-1.5 before:border-t before:border-line" : ""}`;
+      return typeof action === "string" ? (
         <Link
           key={text}
           role="menuitem"
           to={action}
-          className={ITEM_CLASSES}
+          className={classes}
           onClick={(event) => event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}
         >
           {icon}
@@ -69,7 +73,7 @@ export const Menu: FC<MenuProps> = ({ label, items, header }) => (
           key={text}
           type="button"
           role="menuitem"
-          className={ITEM_CLASSES}
+          className={classes}
           onClick={(event) => {
             event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
             action();
@@ -78,7 +82,7 @@ export const Menu: FC<MenuProps> = ({ label, items, header }) => (
           {icon}
           {text}
         </button>
-      )
-    )}
+      );
+    })}
   </Popover>
 );

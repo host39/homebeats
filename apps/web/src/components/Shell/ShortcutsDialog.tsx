@@ -32,8 +32,9 @@ const GROUPS: { name: string; keys: [string, string[]][] }[] = [
     ],
   },
   {
-    name: "The Song That Plays",
+    name: "Songs",
     keys: [
+      ["Add to Queue", ["Q"]],
       ["Add to Playlist", ["Shift", "L"]],
       ["Edit Tags", ["E"]],
       ["Favourite", ["F"]],
@@ -42,7 +43,7 @@ const GROUPS: { name: string; keys: [string, string[]][] }[] = [
 ];
 
 export const ShortcutsDialog: FC<{ onClose: () => void }> = ({ onClose }) => (
-  <Dialog title="Keyboard Shortcuts" onClose={onClose} wide>
+  <Dialog title="Keyboard Shortcuts" onClose={onClose} width="large">
     <div className="gap-8 sm:columns-2">
       {GROUPS.map(({ name, keys }) => (
         <section key={name} className="mb-5 break-inside-avoid">

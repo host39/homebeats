@@ -20,20 +20,25 @@ import { setPreferences, usePreferences } from "@web/preferences";
 import path from "@web/routes/path";
 import type { FC } from "react";
 import {
-  LuAudioLines,
-  LuDisc3,
+  LuChartNoAxesColumn,
   LuHeart,
   LuInfo,
-  LuListPlus,
-  LuMessageSquareText,
   LuRepeat,
   LuRepeat1,
   LuShuffle,
-  LuUserRound,
-  LuVolume2,
-  LuVolumeX,
 } from "react-icons/lu";
-import { MdPause, MdPlayArrow, MdSkipNext, MdSkipPrevious } from "react-icons/md";
+import {
+  MdAdjust,
+  MdPause,
+  MdPerson,
+  MdPlayArrow,
+  MdSkipNext,
+  MdSkipPrevious,
+  MdSms,
+  MdVolumeDown,
+  MdVolumeOff,
+} from "react-icons/md";
+import { TbPlaylistAdd } from "react-icons/tb";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 /** The title, and where the song is from. */
@@ -41,20 +46,20 @@ export const NowPlayingText: FC<{ track: PlayerTrack }> = ({ track }) => {
   const problem = usePlayer((state) => state.problem);
   return (
     <div className="w-full text-center">
-      <h2 className="line-clamp-2 text-xl font-bold">{track.title}</h2>
-      <p className="mt-1.5 flex flex-col items-center gap-0.5 text-[13px] text-muted">
+      <h2 className="line-clamp-2 text-[22px] leading-snug font-bold">{track.title}</h2>
+      <p className="mt-1.5 flex flex-col items-center gap-1 text-sm text-muted">
         <Link
           className="inline-flex max-w-full items-center gap-2 hover:underline"
           to={path.artist(track.artistId)}
         >
-          <LuUserRound className="shrink-0" aria-label="Artist" />
+          <MdPerson className="shrink-0 text-base" aria-label="Artist" />
           <span className="truncate">{track.artist}</span>
         </Link>
         <Link
           className="inline-flex max-w-full items-center gap-2 hover:underline"
           to={path.album(track.albumId)}
         >
-          <LuDisc3 className="shrink-0" aria-label="Album" />
+          <MdAdjust className="shrink-0 text-base" aria-label="Album" />
           <span className="truncate">{track.album}</span>
         </Link>
       </p>
@@ -107,11 +112,11 @@ export const SongActions: FC<{ track: PlayerTrack }> = ({ track }) => {
         title="Add to Playlist"
         onClick={() => openDialog({ name: "playlist", trackId: track.id })}
       >
-        <LuListPlus />
+        <TbPlaylistAdd />
       </button>
       <button
         type="button"
-        className="icon-button mr-auto"
+        className="icon-button mr-auto text-fg!"
         aria-label="Lyrics"
         title="Lyrics"
         aria-pressed={lyricsOpen}
@@ -120,11 +125,11 @@ export const SongActions: FC<{ track: PlayerTrack }> = ({ track }) => {
           navigate(path.playing);
         }}
       >
-        <LuMessageSquareText />
+        <MdSms />
       </button>
       <button
         type="button"
-        className="icon-button"
+        className={`icon-button ${repeat === "one" ? "text-fg!" : ""}`}
         aria-label={REPEAT_LABELS[repeat]}
         title={REPEAT_LABELS[repeat]}
         aria-pressed={repeat !== "off"}
@@ -196,15 +201,15 @@ export const Transport: FC = () => (
     <Volume />
     <button
       type="button"
-      className="icon-button size-12 text-4xl"
+      className="icon-button size-12 text-[34px]"
       aria-label="Previous"
       onClick={skipPrevious}
     >
       <MdSkipPrevious />
     </button>
     <PlayButton className="size-16 text-6xl" />
-    <NextButton className="size-12 text-4xl" />
-    <Popover label="Equalizer" icon={<LuAudioLines />} width={316} height={340}>
+    <NextButton className="size-12 text-[34px]" />
+    <Popover label="Equalizer" icon={<LuChartNoAxesColumn />} width={318} height={300}>
       <EqualizerView />
     </Popover>
   </div>
@@ -215,7 +220,12 @@ const Volume: FC = () => {
   const muted = usePlayer((state) => state.muted);
   const silent = muted || volume === 0;
   return (
-    <Popover label="Volume" icon={silent ? <LuVolumeX /> : <LuVolume2 />} width={232} height={72}>
+    <Popover
+      label="Volume"
+      icon={silent ? <MdVolumeOff /> : <MdVolumeDown />}
+      width={232}
+      height={72}
+    >
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -224,7 +234,7 @@ const Volume: FC = () => {
           aria-pressed={muted}
           onClick={toggleMute}
         >
-          {silent ? <LuVolumeX /> : <LuVolume2 />}
+          {silent ? <MdVolumeOff /> : <MdVolumeDown />}
         </button>
         <Slider
           label="Volume"

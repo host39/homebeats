@@ -1,5 +1,4 @@
 import { Slider } from "@web/components/Form/Slider";
-import { Switch } from "@web/components/Form/Switch";
 import { BANDS, MAX_GAIN } from "@web/player/equalizer";
 import { setEqualizer, usePlayer } from "@web/player/player";
 import type { FC } from "react";
@@ -19,13 +18,18 @@ export const EqualizerView: FC = () => {
   const { on, gains } = usePlayer((state) => state.equalizer);
   return (
     <>
-      <Switch
-        label="Equalizer"
-        hint="Applies on This Device Only"
-        checked={on}
-        onChange={(next) => setEqualizer({ on: next, gains })}
-      />
-      <div className="my-3 flex gap-1.5">
+      <label className="flex items-center justify-between text-base font-bold max-sm:text-xl">
+        Equalizer
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={on}
+          className="switch"
+          checked={on}
+          onChange={(event) => setEqualizer({ on: event.currentTarget.checked, gains })}
+        />
+      </label>
+      <div className="mt-2.5 mb-4 flex gap-1.5">
         {Object.entries(PRESETS).map(([preset, values]) => (
           <button
             key={preset}
@@ -42,8 +46,7 @@ export const EqualizerView: FC = () => {
         {BANDS.map((frequency, index) => {
           const gain = gains[index] ?? 0;
           return (
-            <div key={frequency} className="flex w-12 flex-col items-center gap-1 text-xs">
-              <span className="text-muted tabular-nums">{gain > 0 ? `+${gain}` : gain}</span>
+            <div key={frequency} className="flex w-12 flex-col items-center gap-2 text-xs">
               <Slider
                 label={`${name(frequency)} hertz`}
                 text={`${gain} decibels`}
@@ -52,13 +55,14 @@ export const EqualizerView: FC = () => {
                 max={MAX_GAIN}
                 step={1}
                 onChange={(value) => setEqualizer({ on: true, gains: gains.with(index, value) })}
-                className="upright h-28"
+                className="upright h-34 max-sm:h-44"
               />
-              <span className="font-medium">{name(frequency)}</span>
+              <span className="text-muted">{name(frequency)}</span>
             </div>
           );
         })}
       </div>
+      <p className="mt-3 text-xs text-muted">Applies on This Device Only</p>
     </>
   );
 };

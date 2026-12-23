@@ -50,15 +50,17 @@ export const AddWay: FC<{ way: NewWay; onClose: () => void }> = ({ way, onClose 
     );
   }
   return (
-    <Dialog title={TITLES[way]} onClose={onClose}>
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          void run(() => add(data));
-        }}
-      >
+    <Dialog
+      title={TITLES[way]}
+      onClose={onClose}
+      onSubmit={(data) => void run(() => add(data))}
+      action={
+        <Button type="submit" variant="primary" disabled={busy}>
+          {TITLES[way]}
+        </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
         {way === "password" && (
           <Field
             label="Sign-In Password"
@@ -99,10 +101,7 @@ export const AddWay: FC<{ way: NewWay; onClose: () => void }> = ({ way, onClose 
           />
         )}
         <Problem text={problem} />
-        <Button type="submit" variant="primary" disabled={busy}>
-          {TITLES[way]}
-        </Button>
-      </form>
+      </div>
     </Dialog>
   );
 };

@@ -1,7 +1,10 @@
 import { Artwork } from "@web/components/Artwork/Artwork";
 import { PageTitle } from "@web/components/Layout/PageTitle";
+import { Cards } from "@web/components/Player/Cards";
 import { NowPlayingText, Progress, SongActions, Transport } from "@web/components/Player/Controls";
+import { Facts } from "@web/components/Player/Facts";
 import { LyricsView } from "@web/components/Player/LyricsView";
+import { useMedia } from "@web/hooks/useMedia";
 import { usePlayer } from "@web/player/player";
 import { current } from "@web/player/queue";
 import { usePreferences } from "@web/preferences";
@@ -13,6 +16,7 @@ import { Link } from "react-router-dom";
 const PlayingPage: FC = () => {
   const track = usePlayer((state) => current(state.queue)?.track);
   const { showLyrics } = usePreferences();
+  const isLarge = useMedia("(width >= 80rem)");
   if (!track) {
     return (
       <p className="py-16 text-center text-muted">
@@ -26,28 +30,29 @@ const PlayingPage: FC = () => {
     );
   }
   return (
-    <div className="flex h-full min-h-[34rem] flex-col gap-3 px-6 py-5 lg:flex-row lg:justify-center lg:gap-14 lg:px-10">
+    <div className="playing" data-lyrics={showLyrics || undefined}>
       <PageTitle page={track.title} />
       <h1 className="sr-only">Now Playing</h1>
+      <Artwork of="tracks" id={track.id} size={520} className="playing-art" />
+      <div className="playing-text">
+        <NowPlayingText track={track} />
+      </div>
       {showLyrics && (
-        <div className="min-h-0 flex-1 lg:order-last">
+        <div className="playing-lyrics">
           <LyricsView key={track.id} trackId={track.id} />
         </div>
       )}
-      <div
-        className={`mx-auto flex w-full max-w-[520px] flex-col items-center gap-4 lg:mx-0 lg:flex-1 ${showLyrics ? "" : "flex-1 justify-evenly lg:justify-start"}`}
-      >
-        <Artwork
-          of="tracks"
-          id={track.id}
-          size={520}
-          className={`w-full max-w-[max(12rem,calc(100dvh-26rem))] ${showLyrics ? "max-lg:hidden" : ""}`}
-        />
-        <NowPlayingText track={track} />
+      <div className="playing-controls">
         <SongActions track={track} />
         <Progress />
         <Transport />
+        {isLarge && <Facts trackId={track.id} />}
       </div>
+      {isLarge && (
+        <div className="playing-cards">
+          <Cards track={track} />
+        </div>
+      )}
     </div>
   );
 };

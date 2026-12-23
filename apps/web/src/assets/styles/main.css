@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/outfit/wght.css";
+@import "@fontsource/noto-serif/400.css";
+@import "@fontsource/noto-serif/700.css";
 
 /* The colours of the brand kit (docs/brand/colors/palette.css), as Tailwind names. */
 @theme inline {
@@ -19,7 +23,10 @@
   --color-tint: light-dark(var(--tint-light, #e9dfda), var(--tint-dark, #2e2622));
   --color-tint-line: color-mix(in srgb, var(--color-fg) 16%, transparent);
   --color-band: light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.16));
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-scrim: light-dark(rgb(35 48 58 / 0.45), rgb(0 0 0 / 0.6));
+  --color-card: color-mix(in srgb, var(--color-band) 45%, transparent);
+  --font-brand: "Outfit Variable", "Outfit", system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-serif: "Noto Serif", Georgia, "Times New Roman", serif;
 }
 
@@ -88,12 +95,37 @@ button {
   @apply inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-medium whitespace-nowrap hover:bg-hover pointer-coarse:min-h-10;
 }
 
+.quiet-button {
+  @apply min-h-9 rounded-md px-3.5 text-[13px] font-semibold hover:bg-hover pointer-coarse:min-h-11;
+}
+
+.chip[data-on] {
+  @apply border-fg bg-fg text-surface;
+}
+
+.chip:has(select:focus-visible) {
+  @apply outline-2 outline-offset-2 outline-accent-strong;
+}
+
+.chip option {
+  @apply bg-surface text-fg;
+}
+
+.chip select {
+  @apply cursor-pointer appearance-none bg-transparent focus:outline-none;
+  field-sizing: content;
+}
+
 .chip:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
   @apply border-fg bg-fg text-surface;
 }
 
 .tab {
   @apply inline-flex items-center justify-center gap-2 border-b-3 border-transparent text-[13px] font-semibold text-muted hover:text-fg;
+}
+
+.tab > svg {
+  @apply shrink-0 text-lg;
 }
 
 .tab:is([aria-current="page"], [aria-selected="true"]) {
@@ -108,8 +140,12 @@ button {
   @apply text-xs font-semibold text-muted;
 }
 
+input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
 .page-heading {
-  @apply text-[22px] leading-tight font-bold;
+  @apply text-2xl leading-tight font-bold;
 }
 
 .section-heading {
@@ -137,6 +173,138 @@ button {
   @apply rounded-lg border border-line bg-surface text-fg shadow-xl;
 }
 
+.popover-panel::backdrop {
+  @apply bg-transparent;
+}
+
+dialog.popover-panel::backdrop {
+  @apply bg-scrim;
+}
+
+/* The grip of a sheet at the bottom of a phone. Pulling it down closes the sheet. */
+.sheet-grip {
+  @apply mx-auto mb-2 block h-1 w-9 rounded-full bg-line sm:hidden;
+}
+
+@media (width < 40rem) {
+  .popover-panel[popover] {
+    inset: auto 0 0 !important;
+    width: 100% !important;
+    @apply max-w-none rounded-t-2xl rounded-b-none border-0 px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))];
+  }
+
+  .popover-panel[popover]::backdrop {
+    @apply bg-scrim;
+  }
+}
+
+.pill {
+  @apply inline-flex min-h-10 flex-1 items-center justify-center rounded-full border border-line bg-surface px-4 text-[13px] font-semibold hover:bg-hover;
+}
+
+.pill[aria-selected="true"] {
+  @apply border-fg bg-fg text-surface;
+}
+
+/* A box on the colour of the cover. */
+.card {
+  @apply rounded-xl bg-card p-3;
+}
+
+/* Now Playing. A phone stacks it, and the lyrics take the place of the cover. */
+.playing {
+  @apply flex h-full min-h-[34rem] flex-col items-center gap-4 px-6 py-6;
+}
+
+.playing-art {
+  @apply my-auto w-full max-w-[max(12rem,calc(100dvh-26rem))];
+}
+
+.playing-controls {
+  @apply mt-auto flex w-full max-w-[520px] flex-col gap-4;
+}
+
+.playing-lyrics {
+  @apply -order-1 min-h-0 w-full flex-1;
+}
+
+.playing[data-lyrics] > .playing-art {
+  @apply max-lg:hidden!;
+}
+
+@media (width >= 64rem) {
+  .playing {
+    display: grid;
+    height: auto;
+    justify-items: center;
+    align-items: start;
+    gap: --spacing(4.5) --spacing(9);
+    grid-template: "art controls" "text controls" 1fr / minmax(0, 420px) minmax(0, 1fr);
+    @apply px-9 py-7;
+  }
+
+  .playing[data-lyrics] {
+    grid-template: "art lyrics" "text lyrics" auto ". controls" / minmax(0, 420px) minmax(0, 1fr);
+  }
+
+  .playing-text {
+    grid-area: text;
+  }
+
+  .playing-art {
+    grid-area: art;
+    margin: 0;
+  }
+
+  .playing-lyrics {
+    grid-area: lyrics;
+    align-self: stretch;
+    /* Longer words scroll inside. */
+    contain: size;
+    height: 100%;
+  }
+
+  .playing-controls {
+    grid-area: controls;
+    margin: 0;
+    max-width: none;
+    align-self: center;
+  }
+}
+
+@media (width >= 80rem) {
+  .playing {
+    grid-template:
+      "art cards"
+      "text cards"
+      "controls cards" 1fr / minmax(0, 1fr) 380px;
+    @apply px-8 py-6;
+  }
+
+  .playing[data-lyrics] {
+    grid-template:
+      "art lyrics cards"
+      "text lyrics cards"
+      "controls lyrics cards" 1fr / 380px minmax(0, 1fr) 380px;
+  }
+
+  .playing-controls {
+    max-width: 520px;
+    align-self: start;
+  }
+
+  .playing-lyrics {
+    position: sticky;
+    top: --spacing(6);
+    height: calc(100dvh - 7rem);
+  }
+
+  .playing-cards {
+    grid-area: cards;
+    @apply flex w-full flex-col gap-3.5;
+  }
+}
+
 .key-cap {
   @apply rounded border border-line bg-canvas px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted;
 }
@@ -146,17 +314,13 @@ button {
   --track: linear-gradient(
     to right,
     currentcolor var(--at),
-    color-mix(in srgb, currentcolor 18%, transparent) 0
+    color-mix(in srgb, currentcolor 12%, transparent) 0
   );
   @apply h-6 min-w-0 cursor-pointer appearance-none bg-transparent;
 }
 
 .slider.upright {
-  --track: linear-gradient(
-    to top,
-    currentcolor var(--at),
-    color-mix(in srgb, currentcolor 18%, transparent) 0
-  );
+  --track: var(--color-line);
   @apply h-auto w-6;
   writing-mode: vertical-lr;
   direction: rtl;
@@ -181,15 +345,15 @@ button {
 }
 
 .slider::-webkit-slider-thumb {
-  @apply -mt-1.5 size-4 appearance-none rounded-full bg-current;
+  @apply -mt-1.75 size-4.5 appearance-none rounded-full bg-current;
 }
 
 .slider::-moz-range-thumb {
-  @apply size-4 rounded-full border-0 bg-current;
+  @apply size-4.5 rounded-full border-0 bg-current;
 }
 
 .slider.upright::-webkit-slider-thumb {
-  @apply mt-0 -ml-1.5;
+  @apply mt-0 -ml-1.75;
 }
 
 .switch {
@@ -220,13 +384,33 @@ button {
   @apply bg-accent-strong;
 }
 
+.progress.ok::-webkit-progress-value {
+  @apply bg-ok;
+}
+
+.progress.ok::-moz-progress-bar {
+  @apply bg-ok;
+}
+
 .checkbox {
   @apply size-4.5 shrink-0 cursor-pointer accent-accent-strong;
 }
 
-/* A line of a table of songs, and its head. */
+/* A line of a table of songs, and its head. A phone uses its whole width. */
 .song-row {
-  @apply flex min-h-14 items-center gap-3 border-b border-line px-2 hover:bg-hover @2xl:min-h-10;
+  @apply flex min-h-14 items-center gap-3 px-4 hover:bg-hover max-lg:-mx-4 lg:border-b lg:border-line lg:px-2 @2xl:min-h-10;
+}
+
+/* The menu of a row waits for the mouse or the keyboard. A finger always finds it. */
+@media (pointer: fine) {
+  .song-row .row-menu {
+    @apply opacity-0;
+  }
+
+  .song-row:is(:hover, :focus-within) .row-menu,
+  .song-row .row-menu:has(:popover-open) {
+    @apply opacity-100;
+  }
 }
 
 .song-row:has([aria-current="true"]) {

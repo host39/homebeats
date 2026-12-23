@@ -5,9 +5,11 @@ import {
   detailsResponseSchema,
   deviceKeyResponseSchema,
   deviceResponseSchema,
+  listResponseSchema,
   savedFileResponseSchema,
 } from "@homebeats/contracts";
 import { apiFetch, type RequestOptions, send, withQuery } from "@web/api/client";
+import { z } from "zod";
 
 const device = detailsResponseSchema(deviceResponseSchema);
 const deviceKey = detailsResponseSchema(deviceKeyResponseSchema);
@@ -30,6 +32,11 @@ export const chooseDownloads = (downloads: Downloads) =>
 
 /** Asks for a folder with the system's own dialog. */
 export const chooseFolder = () => call("/device/folder", { method: "POST" });
+
+/** The ids of all tracks that are on this device. */
+export async function fetchKeptTracks() {
+  return (await apiFetch("/device/tracks", listResponseSchema(z.string()))).items;
+}
 
 export const syncNow = () => call("/device/sync", { method: "POST" });
 

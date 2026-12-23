@@ -19,14 +19,17 @@ export const PlayerPanel: FC = () => {
   return (
     <aside
       aria-label="Player"
-      className="hidden w-[330px] shrink-0 flex-col items-center gap-4 overflow-y-auto bg-tint px-7 py-5.5 lg:flex xl:w-[392px]"
+      className="hidden w-[330px] shrink-0 flex-col items-center gap-4 overflow-y-auto bg-tint px-7 py-5.5 lg:flex xl:w-96"
     >
       <Artwork of="tracks" id={track.id} size={336} className="w-full" />
       <NowPlayingText track={track} />
       <SongActions track={track} />
       <Progress />
       <Transport />
-      <section className="w-full border-t border-tint-line pt-2.5" aria-label="Up Next">
+      <section
+        className="hidden w-full border-t border-tint-line pt-2.5 xl:block"
+        aria-label="Up Next"
+      >
         <div className="mb-1.5 flex items-center justify-between text-[13px] font-semibold">
           <h2>Up Next</h2>
           <Link to={path.queue} className="text-link">
