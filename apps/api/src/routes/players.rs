@@ -3,13 +3,15 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use homebeats_contracts::{DetailsResponse, NewPlayerPasswordResponse, PlayerPasswordResponse};
+use homebeats_contracts::{
+    DetailsResponse, ErrorResponse, NewPlayerPasswordResponse, PlayerPasswordResponse,
+};
 use homebeats_middleware::HttpError;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::config::AppState;
-use crate::helpers::auth::Caller;
+use crate::helpers::auth::{Caller, SignedIn};
 use crate::routes::library::serializer::time;
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -36,17 +38,22 @@ async fn password(
     Ok(Json(DetailsResponse { data }))
 }
 
-/// Makes a new player password and shows it once. An earlier one stops working.
+/// Makes a new player password and shows it once. An earlier one stops working. It has no end, so
+/// an access token, which has one, cannot make it.
 #[utoipa::path(
     post,
     path = "/player-password",
     tag = "players",
     security(("bearerAuth" = [])),
-    responses((status = CREATED, description = "The password", body = DetailsResponse<NewPlayerPasswordResponse>))
+    responses(
+        (status = CREATED, description = "The password", body = DetailsResponse<NewPlayerPasswordResponse>),
+        (status = FORBIDDEN, description = "Asked with an access token", body = ErrorResponse)
+    )
 )]
 async fn create_password(
     State(state): State<AppState>,
     Caller(actor): Caller,
+    _: SignedIn,
 ) -> Result<(StatusCode, Json<DetailsResponse<NewPlayerPasswordResponse>>), HttpError> {
     let username = state.identity.username(actor.user_id).await?;
     let created = state.players.create(actor.user_id, &username).await?;

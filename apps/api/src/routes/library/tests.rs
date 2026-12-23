@@ -7,7 +7,7 @@ use homebeats_database::DbPool;
 use homebeats_media::testing::{png, wav};
 use serde_json::{Value, json};
 
-use crate::helpers::auth::testing::{disable, read_token};
+use crate::helpers::auth::testing::{disable, read_token, sign_out};
 use crate::helpers::testing::{RELEASE_ID, TestServer, app, get, send};
 
 fn id(body: &Value) -> &str {
@@ -176,6 +176,31 @@ async fn a_ticket_opens_parts_of_a_file_for_players_without_headers(db: DbPool) 
         StatusCode::UNAUTHORIZED,
         "account disabled"
     );
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+async fn a_ticket_ends_with_its_session(db: DbPool) {
+    let server = TestServer::start(db).await;
+    let session = server.register("alice").await;
+    let created = server.upload("Song", &session).await;
+    let track = id(&created.body);
+    let ticket = server
+        .call(
+            Method::POST,
+            "/api/v1/media-tickets",
+            &session,
+            Body::empty(),
+        )
+        .await;
+    let ticket = ticket.body["data"]["ticket"].as_str().expect("a ticket");
+    let stream = format!("/api/v1/tracks/{track}/stream?ticket={ticket}");
+    let response = get(server.router.clone(), &stream).await;
+    assert_eq!(response.status, StatusCode::OK);
+
+    sign_out(&server.identity, &session).await;
+    let response = get(server.router.clone(), &stream).await;
+    assert_eq!(response.status, StatusCode::UNAUTHORIZED);
 }
 
 #[sqlx::test(migrations = false)]

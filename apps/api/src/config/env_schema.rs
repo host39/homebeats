@@ -17,6 +17,18 @@ const MEGABYTE: u64 = 1024 * 1024;
 /// The public value in `.env.sample`. A server that carries it was set up from the sample.
 const SAMPLE_SECRET_KEY: &str = "F-IT36F8Z_57aRhhK5FD_BTzmjLHuD-wEHHcb5b0Gxo";
 
+/// RSAuth's secrets in `.env.sample`, which everyone can read.
+const SAMPLE_AUTH: [(&str, &str); 4] = [
+    ("AUTH_SETUP_TOKEN", "local-setup-token-change-me"),
+    (
+        "AUTH_ENCRYPTION_KEY",
+        "coPhPUmfwHiNdIiiLHKokt1xVSmhUYOZqlhDK5NImmk",
+    ),
+    ("AUTH_OPAQUE_SETUP", SAMPLE_OPAQUE_SETUP),
+    ("AUTH_OPAQUE_SETUP_PREVIOUS", SAMPLE_OPAQUE_SETUP),
+];
+const SAMPLE_OPAQUE_SETUP: &str = "opaque-v1:qldCe-DjZpkgDRz2aoh7_1BLKyr4UPIMLPVb0q8zkdWyun07SEZbWsbAPO9vebFiDA_YR1Ks0mV_yNzN_uPbgENnHYtvv6oUg_lbtHm7ELvfplFER2yJ9F8BnrP1iloG9APH5ZSIccgoWA11oTr49UbaN2UKxLFddH4JRhy74Ec";
+
 #[derive(Clone, Debug)]
 pub struct AppConfig {
     pub environment: Environment,
@@ -28,7 +40,7 @@ pub struct AppConfig {
     pub cors_allowed_origins: Vec<String>,
     pub db: DbConfig,
     pub identity: IdentityConfig,
-    /// Signs media tickets.
+    /// Seals media tickets.
     pub secret_key: SecretKey,
     pub music_dir: PathBuf,
     /// Time between scans of the music folder; `None` scans at startup only.
@@ -122,6 +134,15 @@ impl AppConfig {
         for field in identity.as_ref().err().into_iter().flatten() {
             parser.reject(field);
         }
+        if !environment.is_local() {
+            for (name, sample) in SAMPLE_AUTH {
+                // RSAuth also reads padded base64url.
+                let value = parser.optional(name).unwrap_or_default();
+                if value.trim_end_matches('=') == sample {
+                    parser.reject(name);
+                }
+            }
+        }
         parser.finish("api.config.env.invalid")?;
         // `finish` failed when either was rejected.
         let (Some(secret_key), Ok(identity)) = (secret_key, identity) else {
@@ -186,6 +207,19 @@ mod tests {
             .chain(extra)
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
             .collect()
+    }
+
+    #[test]
+    fn refuses_the_sample_auth_secrets_outside_local() {
+        let sample = include_str!("../../.env.sample");
+        for (name, value) in SAMPLE_AUTH {
+            let parse = |environment| {
+                AppConfig::parse(&env(&[("ENVIRONMENT", environment), (name, value)]))
+            };
+            assert!(parse("local").is_ok(), "{name}");
+            assert_eq!(parse("production").expect_err("refused").fields, [name]);
+            assert!(sample.contains(&format!("{}={value}\n", name.trim_end_matches("_PREVIOUS"))));
+        }
     }
 
     #[test]

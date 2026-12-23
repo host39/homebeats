@@ -31,7 +31,7 @@ Everyone who is signed in can listen to everything and upload. People may delete
 
 Files are sent as they are, with HTTP range requests. The server never transcodes: clients get the original quality, and the image needs no codec.
 
-An `<audio>` element and most native players cannot send an `Authorization` header. A signed-in client asks for a media ticket and adds it to the address (`?ticket=`). A ticket names the account, lasts 12 hours, is signed with a key derived from `SECRET_KEY`, and opens only media routes. The account is loaded on every use, so a disabled account loses access at once. Addresses with tickets are not logged with their query.
+An `<audio>` element and most native players cannot send an `Authorization` header. A signed-in client asks for a media ticket and adds it to the address (`?ticket=`). A ticket holds the session or access token it was made with, sealed with a key derived from `SECRET_KEY`. It opens only media routes and lasts 12 hours at most. The token inside is checked on every use, so signing out, a new password or a disabled account ends the ticket at once. Addresses with tickets are not logged with their query.
 
 ### Change Order
 
