@@ -9,7 +9,7 @@ Homebeats works with players that speak the Subsonic protocol. [ADR-009](./adr/0
 
 Players that support OpenSubsonic API keys can use a personal access token instead.
 
-Removing the password (`DELETE /api/v1/player-password`) signs out every player that uses the password.
+Removing the password (`DELETE /api/v1/player-password`) signs out every player that uses the password. So does changing or recovering your account's password: make a new player password afterwards.
 
 Use HTTPS. Players send their credentials with every request, in the address. Keep the query of `/rest` out of your reverse proxy's logs.
 

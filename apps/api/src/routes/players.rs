@@ -18,7 +18,8 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(password, create_password, delete_password))
 }
 
-/// Whether the caller has a player password. `null` without one.
+/// Whether the caller has a player password. `null` without one, and when a change or recovery of
+/// the account's password has ended it.
 #[utoipa::path(
     get,
     path = "/player-password",
@@ -30,7 +31,12 @@ async fn password(
     State(state): State<AppState>,
     Caller(actor): Caller,
 ) -> Result<Json<DetailsResponse<Option<PlayerPasswordResponse>>>, HttpError> {
-    let password = state.players.get(actor.user_id).await?;
+    let mut password = state.players.get(actor.user_id).await?;
+    if let Some(made) = &password
+        && state.identity.admitted(made).await?.is_none()
+    {
+        password = None;
+    }
     let data = password.map(|password| PlayerPasswordResponse {
         username: password.username,
         created_at: time(password.created_at),
@@ -38,8 +44,9 @@ async fn password(
     Ok(Json(DetailsResponse { data }))
 }
 
-/// Makes a new player password and shows it once. An earlier one stops working. It has no end, so
-/// an access token, which has one, cannot make it.
+/// Makes a new player password and shows it once. An earlier one stops working. It works
+/// until the account's password changes or is recovered. An access token, which ends on a date,
+/// cannot make it.
 #[utoipa::path(
     post,
     path = "/player-password",
