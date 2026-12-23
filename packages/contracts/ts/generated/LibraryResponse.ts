@@ -8,7 +8,15 @@ export type LibraryResponse = { artistCount: number, albumCount: number, trackCo
 /**
  * Bytes on disk.
  */
-size: number, scan: ScanResponse, 
+size: number, 
+/**
+ * Years of the albums, newest first.
+ */
+years: Array<number>, 
+/**
+ * Formats of the tracks, as `flac`.
+ */
+formats: Array<string>, scan: ScanResponse, 
 /**
  * Whether the server can import from websites.
  */

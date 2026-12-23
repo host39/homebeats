@@ -42,7 +42,7 @@ impl LyricsService {
         let track = self.changeable(actor, id).await?;
         let content = format!("{}\n", lyrics.text());
         self.store.write_lyrics(&track.path, &content).await?;
-        self.library.touch(id).await?;
+        self.index(&track).await?;
         Ok(lyrics)
     }
 
@@ -51,7 +51,15 @@ impl LyricsService {
         let _change = self.changes.lock().await;
         let track = self.changeable(actor, id).await?;
         self.store.delete_lyrics(&track.path).await?;
-        self.library.touch(id).await
+        self.index(&track).await
+    }
+
+    /// The next scan adds the time of the file.
+    async fn index(&self, track: &Track) -> DomainResult<()> {
+        let text = self.store.read_lyrics(&track.path).await?;
+        let lyrics = text.and_then(|text| Lyrics::parse(&text).ok());
+        let saved = self.library.save_lyrics(track.id, lyrics.as_ref(), None);
+        saved.await
     }
 
     async fn track(&self, id: Uuid) -> DomainResult<Track> {

@@ -2,14 +2,14 @@
 //! (`packages/database/src/repositories/library/queries.rs`).
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{BuildHasher, RandomState};
 
 use homebeats_contracts::{
     AlbumOrder, AlbumResponse, ArtistResponse, FolderResponse, ListAlbumsQuery, ListArtistsQuery,
     ListTracksQuery, SearchResponse, TrackOrder, TrackResponse,
 };
-use homebeats_core::{fold, search_terms};
+use homebeats_core::{AudioFormat, fold, folders_named, search_terms};
 
 pub struct Catalog {
     tracks: Vec<TrackResponse>,
@@ -74,6 +74,12 @@ impl Catalog {
                     .as_ref()
                     .is_none_or(|id| track.album_id == *id)
             })
+            .filter(|track| {
+                query
+                    .format
+                    .as_ref()
+                    .is_none_or(|format| format_of(track) == Some(format))
+            })
             .filter(|track| of_artist(track) && in_folder(track))
             .filter(|track| same_genre(track.genre.as_ref(), query.genre.as_ref()))
             .filter(|track| {
@@ -128,6 +134,7 @@ impl Catalog {
         let mut albums: Vec<AlbumResponse> = albums
             .into_values()
             .filter(|album| of_genre.contains(album.id.as_str()))
+            .filter(|album| query.year.is_none_or(|year| album.year == Some(year)))
             .filter(|album| {
                 query
                     .artist_id
@@ -181,8 +188,10 @@ impl Catalog {
                     id: album.artist_id,
                     name: album.artist,
                     album_count: 0,
+                    track_count: 0,
                 });
             artist.album_count += 1;
+            artist.track_count += album.track_count;
         }
         artists.into_values().collect()
     }
@@ -196,6 +205,7 @@ impl Catalog {
                 id: id.to_owned(),
                 name: track.artist.clone(),
                 album_count: 0,
+                track_count: 0,
             })
         })
     }
@@ -225,6 +235,29 @@ impl Catalog {
             .collect()
     }
 
+    fn folders_named(&self, query: &str, limit: usize) -> Vec<FolderResponse> {
+        let counts = self.tracks.iter().map(|track| (folder_of(track), 1));
+        let folders = folders_named(counts, &search_terms(query), limit);
+        let folders = folders.into_iter().map(|folder| FolderResponse {
+            name: folder.name,
+            path: folder.path,
+            track_count: folder.track_count,
+        });
+        folders.collect()
+    }
+
+    /// Years of the albums, newest first.
+    pub fn years(&self) -> Vec<u16> {
+        let albums = self.albums(&ListAlbumsQuery::default());
+        let years: BTreeSet<u16> = albums.iter().filter_map(|album| album.year).collect();
+        years.into_iter().rev().collect()
+    }
+
+    pub fn formats(&self) -> Vec<String> {
+        let formats: BTreeSet<&str> = self.tracks.iter().filter_map(format_of).collect();
+        formats.into_iter().map(str::to_owned).collect()
+    }
+
     pub fn search(&self, query: &str, limit: usize) -> SearchResponse {
         let search = Some(query.to_owned());
         let mut found = SearchResponse {
@@ -240,12 +273,21 @@ impl Catalog {
                 search,
                 ..ListTracksQuery::default()
             }),
+            folders: self.folders_named(query, limit),
+            // Read from the files on this device by the route.
+            lyrics: Vec::new(),
         };
         found.artists.truncate(limit);
         found.albums.truncate(limit);
         found.tracks.truncate(limit);
         found
     }
+}
+
+/// The format as the server names it.
+fn format_of(track: &TrackResponse) -> Option<&'static str> {
+    let extension = track.path.rsplit_once('.')?.1;
+    AudioFormat::parse_extension(extension).map(AudioFormat::extension)
 }
 
 /// The folder on the server, as people know it from the folder list.
@@ -286,6 +328,8 @@ mod tests {
         let names: Vec<_> = artists.iter().map(|artist| artist.name.as_str()).collect();
         assert_eq!(names, ["Árstíðir", "The Band"]);
         assert_eq!(artists[1].id, zebra.artist_id);
+        assert_eq!(artists[1].track_count, 2);
+        assert_eq!(catalog.years(), [2001]);
         let guest = catalog.artist("artist-Guest").expect("found by the track");
         assert_eq!(guest.album_count, 0);
     }
@@ -302,7 +346,20 @@ mod tests {
         let found = catalog.search("olaf band", 10);
         assert_eq!(titles(&found.tracks), ["Ólafur"]);
         assert!(found.artists.is_empty());
-        assert_eq!(catalog.search("zebra", 10).albums.len(), 1);
+        let found = catalog.search("zebra", 10);
+        assert_eq!(found.albums.len(), 1);
+        assert_eq!(found.folders[0].path, "music/Zebra");
+        let of_year = ListAlbumsQuery {
+            year: Some(2001),
+            ..ListAlbumsQuery::default()
+        };
+        assert_eq!(catalog.albums(&of_year).len(), 1);
+        let format = catalog.formats().pop();
+        let of_format = ListTracksQuery {
+            format,
+            ..ListTracksQuery::default()
+        };
+        assert_eq!(catalog.tracks(&of_format).len(), 3);
     }
 
     #[test]

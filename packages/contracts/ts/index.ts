@@ -21,6 +21,7 @@ import type { ImportItemResponse } from "@contracts/generated/ImportItemResponse
 import type { ImportResponse } from "@contracts/generated/ImportResponse";
 import type { LibraryResponse } from "@contracts/generated/LibraryResponse";
 import type { LyricLineResponse } from "@contracts/generated/LyricLineResponse";
+import type { LyricsMatchResponse } from "@contracts/generated/LyricsMatchResponse";
 import type { LyricsResponse } from "@contracts/generated/LyricsResponse";
 import type { LyricsSuggestionResponse } from "@contracts/generated/LyricsSuggestionResponse";
 import type { MediaTicketResponse } from "@contracts/generated/MediaTicketResponse";
@@ -69,6 +70,7 @@ export type { KeepDeviceKeyRequest } from "@contracts/generated/KeepDeviceKeyReq
 export type { LibraryResponse } from "@contracts/generated/LibraryResponse";
 export type { ListResponse } from "@contracts/generated/ListResponse";
 export type { LyricLineResponse } from "@contracts/generated/LyricLineResponse";
+export type { LyricsMatchResponse } from "@contracts/generated/LyricsMatchResponse";
 export type { LyricsResponse } from "@contracts/generated/LyricsResponse";
 export type { LyricsSuggestionResponse } from "@contracts/generated/LyricsSuggestionResponse";
 export type { MediaTicketResponse } from "@contracts/generated/MediaTicketResponse";
@@ -133,6 +135,8 @@ export const libraryResponseSchema = z.object({
   trackCount: count,
   durationMs: count,
   size: count,
+  years: z.array(z.number().int()),
+  formats: z.array(z.string()),
   scan: scanResponseSchema,
   importsAvailable: z.boolean(),
 }) satisfies z.ZodType<LibraryResponse>;
@@ -141,6 +145,7 @@ export const artistResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
   albumCount: count,
+  trackCount: count,
 }) satisfies z.ZodType<ArtistResponse>;
 
 export const albumResponseSchema = z.object({
@@ -172,6 +177,7 @@ export const trackResponseSchema = z.object({
   bitrateKbps: count.nullable(),
   sampleRate: count.nullable(),
   channels: count.nullable(),
+  bitDepth: count.nullable(),
   size: count,
   path: z.string(),
   addedAt: z.string(),
@@ -199,10 +205,17 @@ export const folderResponseSchema = z.object({
   trackCount: count,
 }) satisfies z.ZodType<FolderResponse>;
 
+const lyricsMatchResponseSchema = z.object({
+  track: trackResponseSchema,
+  line: z.string(),
+}) satisfies z.ZodType<LyricsMatchResponse>;
+
 export const searchResponseSchema = z.object({
   artists: z.array(artistResponseSchema),
   albums: z.array(albumResponseSchema),
   tracks: z.array(trackResponseSchema),
+  folders: z.array(folderResponseSchema),
+  lyrics: z.array(lyricsMatchResponseSchema),
 }) satisfies z.ZodType<SearchResponse>;
 
 export const mediaTicketResponseSchema = z.object({
@@ -326,6 +339,7 @@ export const shareResponseSchema = z.object({
   kind: shareKindSchema,
   subjectId: z.string(),
   name: z.string(),
+  downloadable: z.boolean(),
   token: z.string(),
   createdAt: z.string(),
   expiresAt: z.string(),
@@ -343,6 +357,7 @@ const sharedTrackResponseSchema = z.object({
 export const sharedMusicResponseSchema = z.object({
   kind: shareKindSchema,
   name: z.string(),
+  downloadable: z.boolean(),
   expiresAt: z.string(),
   tracks: z.array(sharedTrackResponseSchema),
 }) satisfies z.ZodType<SharedMusicResponse>;

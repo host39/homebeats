@@ -7,7 +7,8 @@ use sqlx::{Postgres, QueryBuilder};
 use uuid::Uuid;
 
 pub const TRACK_COLUMNS: &str = "tracks.added_at, tracks.modified_at, tracks.duration_ms, \
-    tracks.size, tracks.bitrate_kbps, tracks.sample_rate, tracks.channels, tracks.year, \
+    tracks.size, tracks.bitrate_kbps, tracks.sample_rate, tracks.channels, tracks.bit_depth, \
+    tracks.year, \
     tracks.track_number, tracks.disc_number, tracks.id, tracks.album_id, tracks.artist_id, \
     tracks.uploaded_by, tracks.compilation, tracks.path, tracks.format, tracks.fingerprint, \
     tracks.title, tracks.artist, tracks.album, tracks.album_artist, tracks.genre";
@@ -23,8 +24,9 @@ const ALBUM_SOURCE: &str = " FROM albums \
     WHERE true";
 
 const ARTIST_SOURCE: &str = " FROM artists \
-    LEFT JOIN albums ON albums.artist_id = artists.id AND EXISTS ( \
-      SELECT FROM tracks WHERE tracks.album_id = albums.id AND tracks.missing_since IS NULL) \
+    LEFT JOIN (albums JOIN tracks \
+      ON tracks.album_id = albums.id AND tracks.missing_since IS NULL) \
+      ON albums.artist_id = artists.id \
     WHERE true";
 
 type Query = QueryBuilder<Postgres>;
@@ -77,6 +79,11 @@ fn filter_tracks(query: &mut Query, filter: &TrackQuery) {
             .push(" AND tracks.folder = ")
             .push_bind(folder.clone());
     }
+    if let Some(format) = filter.format {
+        query
+            .push(" AND tracks.format = ")
+            .push_bind(format.extension());
+    }
 }
 
 pub fn tracks(filter: &TrackQuery) -> Query {
@@ -100,6 +107,18 @@ pub fn track(id: Uuid) -> Query {
         "SELECT {TRACK_COLUMNS} FROM tracks WHERE tracks.missing_since IS NULL AND tracks.id = "
     ));
     query.push_bind(id);
+    query
+}
+
+/// Tracks whose lyrics contain the folded `phrase` within one line.
+pub fn lyrics_with(phrase: &str, limit: u32) -> Query {
+    let mut query = Query::new(format!(
+        "SELECT {TRACK_COLUMNS}, tracks.lyrics, tracks.lyrics_text FROM tracks \
+         WHERE tracks.missing_since IS NULL"
+    ));
+    push_terms(&mut query, "tracks.lyrics_text", &[phrase.to_owned()]);
+    query.push(" ORDER BY tracks.title_key, tracks.id LIMIT ");
+    query.push_bind(i64::from(limit));
     query
 }
 
@@ -173,7 +192,10 @@ pub fn album(id: Uuid) -> Query {
 }
 
 fn select_artists() -> Query {
-    let mut query = Query::new("SELECT artists.id, artists.name, count(albums.id) AS album_count");
+    let mut query = Query::new(
+        "SELECT artists.id, artists.name, count(DISTINCT albums.id) AS album_count, \
+         count(tracks.id) AS track_count",
+    );
     query.push(ARTIST_SOURCE);
     query
 }
@@ -201,8 +223,8 @@ pub fn artist(id: Uuid) -> Query {
     let mut query = select_artists();
     query.push(" AND artists.id = ").push_bind(id);
     query.push(
-        " GROUP BY artists.id HAVING count(albums.id) > 0 OR EXISTS (SELECT FROM tracks \
-         WHERE tracks.artist_id = artists.id AND tracks.missing_since IS NULL)",
+        " GROUP BY artists.id HAVING count(albums.id) > 0 OR EXISTS (SELECT FROM tracks AS guest \
+         WHERE guest.artist_id = artists.id AND guest.missing_since IS NULL)",
     );
     query
 }

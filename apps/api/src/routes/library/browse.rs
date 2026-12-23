@@ -10,8 +10,8 @@ use homebeats_contracts::{
     SearchResponse, TrackOrder, TrackResponse,
 };
 use homebeats_core::{
-    AlbumQuery, AlbumSort, ArtistQuery, MAX_PAGE_SIZE, ScanService, TrackQuery, TrackSort,
-    search_terms,
+    AlbumQuery, AlbumSort, ArtistQuery, AudioFormat, DomainError, MAX_PAGE_SIZE, ScanService,
+    TrackQuery, TrackSort, search_terms,
 };
 use homebeats_middleware::{HttpError, PathParams, QueryParams};
 use utoipa_axum::router::OpenApiRouter;
@@ -142,7 +142,7 @@ async fn albums(
         terms: search_terms(query.search.as_deref().unwrap_or_default()),
         artist_id: optional_id("artistId", query.artist_id.as_deref())?,
         genre: query.genre,
-        years: None,
+        years: query.year.map(|year| (year, year)),
         sort: match query.order {
             AlbumOrder::Title => AlbumSort::Title,
             AlbumOrder::Artist => AlbumSort::Artist,
@@ -202,6 +202,11 @@ async fn changes(
     }))
 }
 
+fn format(extension: &str) -> Result<AudioFormat, DomainError> {
+    AudioFormat::parse_extension(extension)
+        .ok_or_else(|| DomainError::validation("No such format.").with_field("format"))
+}
+
 #[utoipa::path(
     get,
     path = "/tracks",
@@ -222,6 +227,7 @@ async fn tracks(
         genre: query.genre,
         years: None,
         folder: query.folder,
+        format: query.format.as_deref().map(format).transpose()?,
         sort: match query.order {
             TrackOrder::Album => TrackSort::Album,
             TrackOrder::Title => TrackSort::Title,
@@ -310,7 +316,8 @@ async fn folders(
     Ok(Json(serializer::whole(folders, serializer::folder)))
 }
 
-/// Artists, albums, and tracks that contain every word, ignoring case and accents.
+/// Artists, albums, tracks, and folders that contain every word, and lyrics with the phrase,
+/// ignoring case and accents.
 #[utoipa::path(
     get,
     path = "/search",

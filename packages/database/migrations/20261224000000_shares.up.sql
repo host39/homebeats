@@ -7,6 +7,7 @@ CREATE TABLE shares (
   track_id    uuid        REFERENCES tracks (id) ON DELETE CASCADE,
   album_id    uuid        REFERENCES albums (id) ON DELETE CASCADE,
   playlist_id uuid        REFERENCES playlists (id) ON DELETE CASCADE,
+  downloadable boolean    NOT NULL,
   name        text        NOT NULL,
   CHECK (num_nonnulls(track_id, album_id, playlist_id) = 1)
 );

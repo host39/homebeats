@@ -25,6 +25,7 @@ pub struct TrackRow {
     bitrate_kbps: Option<i32>,
     sample_rate: Option<i32>,
     channels: Option<i32>,
+    bit_depth: Option<i32>,
     year: Option<i32>,
     track_number: Option<i32>,
     disc_number: Option<i32>,
@@ -73,6 +74,7 @@ impl TryFrom<TrackRow> for Track {
                 bitrate_kbps: narrow(row.bitrate_kbps),
                 sample_rate: narrow(row.sample_rate),
                 channels: narrow(row.channels),
+                bit_depth: narrow(row.bit_depth),
             },
             path,
             fingerprint: row.fingerprint,
@@ -92,6 +94,7 @@ pub struct FileRow {
     id: Uuid,
     uploaded_by: Option<Uuid>,
     missing: bool,
+    lyrics_modified_at: Option<Timestamp>,
     path: String,
     fingerprint: String,
 }
@@ -105,6 +108,7 @@ impl TryFrom<FileRow> for IndexedFile {
             path: TrackPath::new(row.path)?,
             size: unsigned(row.size),
             modified_at: row.modified_at.to_jiff(),
+            lyrics_modified_at: row.lyrics_modified_at.map(Timestamp::to_jiff),
             fingerprint: row.fingerprint,
             added_at: row.added_at.to_jiff(),
             uploaded_by: row.uploaded_by.map(UserId),
@@ -145,6 +149,7 @@ impl From<AlbumRow> for Album {
 #[derive(sqlx::FromRow)]
 pub struct ArtistRow {
     album_count: i64,
+    track_count: i64,
     id: Uuid,
     name: String,
 }
@@ -155,8 +160,18 @@ impl From<ArtistRow> for Artist {
             id: row.id,
             name: row.name,
             album_count: unsigned(row.album_count),
+            track_count: unsigned(row.track_count),
         }
     }
+}
+
+/// A track with the lines of its lyrics that were found.
+#[derive(sqlx::FromRow)]
+pub struct LyricsRow {
+    #[sqlx(flatten)]
+    pub track: TrackRow,
+    pub lyrics: String,
+    pub lyrics_text: String,
 }
 
 #[derive(sqlx::FromRow)]

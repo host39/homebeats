@@ -4,8 +4,8 @@ use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::domains::library::entities::{
-    Album, Artist, ChangeCursor, Folder, Genre, LibraryChanges, LibrarySummary, Track, TrackPath,
-    search_terms,
+    Album, Artist, ChangeCursor, Folder, Genre, LibraryChanges, LibrarySummary, LyricsMatch, Track,
+    TrackPath, fold, search_terms,
 };
 use crate::domains::library::repositories::{
     AlbumQuery, ArtistQuery, LibraryRepository, MusicStore, TrackQuery,
@@ -18,6 +18,8 @@ pub struct SearchResults {
     pub artists: Vec<Artist>,
     pub albums: Vec<Album>,
     pub tracks: Vec<Track>,
+    pub folders: Vec<Folder>,
+    pub lyrics: Vec<LyricsMatch>,
 }
 
 /// Browsing, searching, and deleting. Every signed-in account sees the whole library.
@@ -110,19 +112,24 @@ impl LibraryService {
             ..AlbumQuery::default()
         };
         let tracks = TrackQuery {
-            terms,
+            terms: terms.clone(),
             page,
             ..TrackQuery::default()
         };
-        let (artists, albums, tracks) = tokio::try_join!(
+        let phrase = fold(query);
+        let (artists, albums, tracks, folders, lyrics) = tokio::try_join!(
             self.library.artists(&artists),
             self.library.albums(&albums),
-            self.library.tracks(&tracks)
+            self.library.tracks(&tracks),
+            self.library.folders_named(&terms, limit),
+            self.library.lyrics_with(&phrase, limit)
         )?;
         Ok(SearchResults {
             artists: artists.items,
             albums: albums.items,
             tracks: tracks.items,
+            folders,
+            lyrics,
         })
     }
 

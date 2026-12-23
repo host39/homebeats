@@ -10,6 +10,8 @@ pub struct StoredFile {
     pub path: TrackPath,
     pub size: u64,
     pub modified_at: Timestamp,
+    /// The time of the `.lrc` file beside it.
+    pub lyrics_modified_at: Option<Timestamp>,
 }
 
 /// The music folder on the server.

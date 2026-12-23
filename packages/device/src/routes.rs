@@ -9,7 +9,7 @@ use axum::routing::{any, get, post, put};
 use axum::{Json, Router};
 use homebeats_contracts::{
     ChooseServerRequest, DetailsResponse, DeviceKeyResponse, DeviceResponse, Downloads,
-    KeepDeviceKeyRequest, MediaTicketResponse, SaveFileQuery, SavedFileResponse,
+    KeepDeviceKeyRequest, ListResponse, MediaTicketResponse, SaveFileQuery, SavedFileResponse,
 };
 use homebeats_core::DomainError;
 use homebeats_middleware::{
@@ -39,6 +39,8 @@ pub fn router(
         .route("/device/downloads", put(choose_downloads))
         .route("/device/folder", post(choose_folder))
         .route("/device/key", get(key).put(keep_key).delete(forget_key))
+        .route("/device/library/{*path}", get(proxy::downloaded))
+        .route("/device/tracks", get(tracks))
         .route("/device/sync", post(sync))
         .route("/api/v1/media-tickets", post(ticket))
         .route("/api/v1/tracks/{id}/stream", get(stream))
@@ -86,6 +88,15 @@ async fn choose_downloads(State(device): App, JsonBody(downloads): JsonBody<Down
 async fn choose_folder(State(device): App) -> About {
     device.choose_folder().await?;
     describe(&device)
+}
+
+/// The ids of the tracks that play without a connection.
+async fn tracks(State(device): App) -> Json<ListResponse<String>> {
+    let library = device.library();
+    let tracks = library.map(|library| library.ready()).unwrap_or_default();
+    let items: Vec<String> = tracks.into_iter().map(|track| track.id).collect();
+    let total = items.len() as u64;
+    Json(ListResponse { items, total })
 }
 
 async fn sync(State(device): App) -> About {

@@ -108,6 +108,7 @@ fn properties(tagged: &TaggedFile, format: AudioFormat) -> DomainResult<AudioPro
         bitrate_kbps: properties.audio_bitrate().or(properties.overall_bitrate()),
         sample_rate: properties.sample_rate(),
         channels: properties.channels(),
+        bit_depth: properties.bit_depth(),
     })
 }
 

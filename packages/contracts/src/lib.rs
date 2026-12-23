@@ -39,8 +39,9 @@ pub use crate::imports::{
 pub use crate::library::{
     AlbumOrder, AlbumResponse, ArtistResponse, ChangesResponse, FolderResponse, GenreResponse,
     LibraryResponse, ListAlbumsQuery, ListArtistsQuery, ListChangesQuery, ListFoldersQuery,
-    ListTracksQuery, LyricLineResponse, LyricsResponse, MediaTicketResponse, SaveLyricsRequest,
-    ScanResponse, SearchQuery, SearchResponse, TrackOrder, TrackResponse, UploadTrackQuery,
+    ListTracksQuery, LyricLineResponse, LyricsMatchResponse, LyricsResponse, MediaTicketResponse,
+    SaveLyricsRequest, ScanResponse, SearchQuery, SearchResponse, TrackOrder, TrackResponse,
+    UploadTrackQuery,
 };
 pub use crate::players::{NewPlayerPasswordResponse, PlayerPasswordResponse};
 pub use crate::playlists::{

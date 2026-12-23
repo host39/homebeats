@@ -9,4 +9,8 @@ subjectId: string,
 /**
  * How long the link works, up to 30 days.
  */
-days: number, };
+days: number, 
+/**
+ * Whether the link also saves the files, or only plays them.
+ */
+downloadable: boolean, };

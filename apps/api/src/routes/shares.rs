@@ -78,8 +78,8 @@ async fn shares(
     Ok(Json(whole(shares, |share| serialize(&state, share))))
 }
 
-/// Makes a link that plays and downloads one track, one album, or one of the caller's playlists
-/// without an account.
+/// Makes a link that plays one track, one album, or one of the caller's playlists without an
+/// account, and downloads it when `downloadable`.
 #[utoipa::path(
     post,
     path = "/shares",
@@ -105,7 +105,7 @@ async fn create_share(
     };
     let share = state
         .shares
-        .create(actor.user_id, subject, input.days)
+        .create(actor.user_id, subject, input.days, input.downloadable)
         .await?;
     let data = serialize(&state, share);
     Ok((StatusCode::CREATED, Json(DetailsResponse { data })))
@@ -151,6 +151,7 @@ async fn shared(
     let data = SharedMusicResponse {
         kind: subject(&share).0,
         name: share.name,
+        downloadable: share.downloadable,
         expires_at: time(share.expires_at),
         tracks: tracks.into_iter().map(shared_track).collect(),
     };
@@ -182,7 +183,7 @@ async fn shared_stream(
     Ok(send(&state, &track, request).await?)
 }
 
-/// The same file, named for saving.
+/// The same file, named for saving, when the link allows it.
 #[utoipa::path(
     get,
     path = "/shared/tracks/{id}/download",
@@ -195,6 +196,7 @@ async fn shared_stream(
     responses(
         (status = OK, description = "The file", content_type = "audio/*"),
         (status = PARTIAL_CONTENT, description = "The requested part", content_type = "audio/*"),
+        (status = FORBIDDEN, description = "The link only plays music", body = ErrorResponse),
         (status = NOT_FOUND, description = "The link does not open this", body = ErrorResponse)
     )
 )]
@@ -204,6 +206,9 @@ async fn shared_download(
     PathParams(id): PathParams<Uuid>,
     request: Request,
 ) -> Result<Response, HttpError> {
+    if !share.downloadable {
+        return Err(DomainError::forbidden("This link only plays music.").into());
+    }
     let track = state.shares.track(&share, id).await?;
     Ok(send_download(&state, &track, request).await?)
 }
@@ -250,6 +255,7 @@ fn serialize(state: &AppState, share: Share) -> ShareResponse {
         subject_id: id.to_string(),
         token: state.shares.token(&share),
         name: share.name,
+        downloadable: share.downloadable,
         created_at: time(share.created_at),
         expires_at: time(share.expires_at),
     }
@@ -277,7 +283,7 @@ mod tests {
     use crate::helpers::testing::TestServer;
 
     async fn share(server: &TestServer, session: &str, kind: &str, id: &Value) -> Value {
-        let request = json!({"kind": kind, "subjectId": id, "days": 7});
+        let request = json!({"kind": kind, "subjectId": id, "days": 7, "downloadable": true});
         let mut created = server
             .call_json(Method::POST, "/api/v1/shares", session, &request)
             .await;
@@ -327,8 +333,21 @@ mod tests {
         let album = share(&server, &alice, "album", &shared["albumId"]).await;
         assert_eq!(status(&server, &album, "").await, StatusCode::OK);
 
+        let request = json!({
+            "kind": "track", "subjectId": shared_id, "days": 7, "downloadable": false
+        });
+        let created = server
+            .call_json(Method::POST, "/api/v1/shares", &alice, &request)
+            .await;
+        let plays = &created.body["data"];
+        let path = format!("/tracks/{shared_id}/stream");
+        assert_eq!(status(&server, plays, &path).await, StatusCode::OK);
+        let path = format!("/tracks/{shared_id}/download");
+        assert_eq!(status(&server, plays, &path).await, StatusCode::FORBIDDEN);
+
         // Other people can neither share the playlist nor end the link.
-        let request = json!({"kind": "playlist", "subjectId": playlist, "days": 7});
+        let request =
+            json!({"kind": "playlist", "subjectId": playlist, "days": 7, "downloadable": true});
         let refused = server
             .call_json(Method::POST, "/api/v1/shares", &admin, &request)
             .await;
@@ -341,7 +360,7 @@ mod tests {
         assert_eq!(deleted.status, StatusCode::NO_CONTENT);
         assert_eq!(status(&server, &list, "").await, StatusCode::FORBIDDEN);
         let left = server.get("/api/v1/shares", &alice).await;
-        assert_eq!(left.body["total"], 2);
+        assert_eq!(left.body["total"], 3);
 
         disable(&server.identity, &admin, &alice).await;
         assert_eq!(status(&server, &track, "").await, StatusCode::FORBIDDEN);
@@ -354,7 +373,7 @@ mod tests {
         let session = server.register("alice").await;
         let track = server.upload("Song", &session).await.body["data"].take();
         for days in [0, 31] {
-            let request = json!({"kind": "track", "subjectId": track["id"], "days": days});
+            let request = json!({"kind": "track", "subjectId": track["id"], "days": days, "downloadable": true});
             let refused = server
                 .call_json(Method::POST, "/api/v1/shares", &session, &request)
                 .await;

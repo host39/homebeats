@@ -45,6 +45,13 @@ impl Lyrics {
         &self.lines
     }
 
+    /// The words alone, one line each.
+    pub fn words(&self) -> String {
+        let lines: Vec<&str> = self.lines.iter().map(|line| line.text.as_str()).collect();
+        // Postgres text cannot hold NUL.
+        lines.join("\n").replace('\0', "")
+    }
+
     pub fn is_synced(&self) -> bool {
         self.lines.iter().any(|line| line.start_ms.is_some())
     }

@@ -81,13 +81,15 @@ const SharedPage: FC = () => {
                   <span className="text-xs text-muted tabular-nums">
                     {clock(track.durationMs / 1000)}
                   </span>
-                  <a
-                    className="icon-button"
-                    href={sharedFile("download", track.id, link)}
-                    aria-label={`Download ${track.title}, ${fileSize(track.size)}`}
-                  >
-                    <LuDownload />
-                  </a>
+                  {music.data.downloadable && (
+                    <a
+                      className="icon-button"
+                      href={sharedFile("download", track.id, link)}
+                      aria-label={`Download ${track.title}, ${fileSize(track.size)}`}
+                    >
+                      <LuDownload />
+                    </a>
+                  )}
                 </li>
               ))}
             </ol>

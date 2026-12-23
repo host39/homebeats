@@ -19,6 +19,8 @@ pub struct NewShare {
     pub subject: ShareSubject,
     /// What it was called when the person shared it.
     pub name: String,
+    /// Whether the link also saves the files, or only plays them.
+    pub downloadable: bool,
     pub created_at: Timestamp,
     pub expires_at: Timestamp,
 }
@@ -29,6 +31,8 @@ pub struct Share {
     pub owner: UserId,
     pub subject: ShareSubject,
     pub name: String,
+    /// Whether the link also saves the files, or only plays them.
+    pub downloadable: bool,
     pub created_at: Timestamp,
     pub expires_at: Timestamp,
 }
