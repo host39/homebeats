@@ -63,8 +63,8 @@ mkdir -p packages/vault/scripts
 touch packages/vault/scripts/build.sh
 commit
 expect push "$(git rev-parse HEAD^)" 'true true false true'
-mkdir -p apps/dap/src
-touch apps/dap/src/main.rs
+mkdir -p apps/dca/src
+touch apps/dca/src/main.rs
 commit
 expect push "$(git rev-parse HEAD^)" 'false false false false'
 touch unknown

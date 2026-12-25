@@ -6,7 +6,7 @@ on:
   pull_request:
     paths:
       - "apps/apk/**"
-      - "apps/dap/**"
+      - "apps/dca/**"
       - "packages/contracts/**"
       - "packages/device/**"
       - "packages/media/**"
@@ -21,7 +21,7 @@ on:
     paths:
       - "apps/web/**"
       - "apps/apk/**"
-      - "apps/dap/**"
+      - "apps/dca/**"
       - "packages/contracts/**"
       - "packages/device/**"
       - "packages/media/**"
@@ -127,7 +127,7 @@ jobs:
           fi
 
       - name: Build the packages
-        run: pnpm --filter @homebeats/dap tauri build
+        run: pnpm --filter @homebeats/dca tauri build
 
       - name: Start the app
         run: |

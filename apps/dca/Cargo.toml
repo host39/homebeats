@@ -1,5 +1,5 @@
 [package]
-name = "homebeats-dap"
+name = "homebeats-dca"
 description = "Homebeats for computers: the web app in a window, with music kept on the device."
 version.workspace = true
 edition.workspace = true

@@ -10,7 +10,7 @@ Computers and phones should keep music for times without a connection ([#11](htt
 
 ## Decision
 
-- **Tauri 2 shows the web app** in the system's web view, from a bundle inside the app. `apps/dap` is the app for Linux, Windows, and macOS, `apps/apk` the one for Android, and `packages/native` is what they share.
+- **Tauri 2 shows the web app** in the system's web view, from a bundle inside the app. `apps/dca` is the app for Linux, Windows, and macOS, `apps/apk` the one for Android, and `packages/native` is what they share.
 - **The page talks to its own device only.** `packages/device` is a small HTTP server on `127.0.0.1` in the same process. It has the same routes as the API, so the screens do not know whether an answer comes from the server or from the device. An audio element also needs an address with range requests, which Tauri's commands cannot give.
 - **The address is the key.** It has a new random part of 256 bits at each start, and only the app's page gets it. Another program or website cannot guess it, and the server also checks the page's origin. Tauri's own commands are all turned off.
 - **The device forwards what it can and answers the rest.** With a connection, requests go to the server with the page's session, but music plays from the copy on the device when there is one. Without a connection, the reading routes answer from the copies. Changes fail with the code `OFFLINE` and are not kept for later, so they cannot conflict.
