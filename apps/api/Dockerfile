@@ -2,7 +2,7 @@
 # Build from the repository root. See docs/deployment-container.md.
 
 # The key vault for the web app, built from RSAuth's sources (packages/vault).
-FROM rust:1.100.1-alpine@sha256:68c96a48cf7f805dc474b7f73379b03b79753d9894bf35d2fbdfa5c59b06e8b0 AS vault
+FROM rust:1.100.1-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS vault
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 RUN apk add --no-cache bash \
@@ -31,7 +31,7 @@ COPY scripts/compress-web.mjs scripts/
 RUN pnpm --filter @homebeats/web build && node scripts/compress-web.mjs apps/web/dist
 
 # The pinned Rust image brings the C compiler, linker, and CA bundle, so nothing is installed here.
-FROM rust:1.100.1-alpine@sha256:68c96a48cf7f805dc474b7f73379b03b79753d9894bf35d2fbdfa5c59b06e8b0 AS build
+FROM rust:1.100.1-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS build
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 WORKDIR /app
 
