@@ -108,22 +108,22 @@ export const Unlock: FC = () => {
   );
 };
 
-/** The server says that encryption is off without a proof, or has older settings. */
+/** The server says that encryption is off, or has older settings. */
 export const Unproven: FC = () => {
   const { busy, problem, run } = useAsync();
-  const { vault, secure } = getHistory();
   return (
     <section className="mx-auto max-w-md py-6">
       <h2 className="section-heading">The Server Does Not Match This Device</h2>
       <p className="mt-1 mb-4 text-muted">
         The server says that your history is no longer encrypted, or that it has an older key than
-        this device knows, and this device cannot check that. Nothing is sent. Continue only if you
-        turned encryption off yourself, or if the server was restored from a backup.
+        this device knows. This device cannot tell whether you wanted that, and sends nothing until
+        you decide. Continue only if you turned encryption off yourself, or if the server was
+        restored from a backup.
       </p>
       <Button
         variant="primary"
         disabled={busy}
-        onClick={() => void run(() => secure(vault.believe))}
+        onClick={() => void run(() => getHistory().believe())}
       >
         Continue
       </Button>

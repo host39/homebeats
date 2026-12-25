@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use axum::Json;
-use axum::body::{Body, HttpBody};
+use axum::body::Body;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::header::CONTENT_LENGTH;
+use axum::http::{HeaderMap, StatusCode};
 use futures_util::StreamExt;
 use homebeats_contracts::{DetailsResponse, ErrorResponse, TrackResponse, UploadTrackQuery};
 use homebeats_core::DomainError;
@@ -44,10 +45,15 @@ async fn upload(
     State(state): State<AppState>,
     Caller(actor): Caller,
     QueryParams(query): QueryParams<UploadTrackQuery>,
+    headers: HeaderMap,
     body: Body,
 ) -> Result<(StatusCode, Json<DetailsResponse<TrackResponse>>), HttpError> {
     let limit = state.config.max_upload_bytes;
-    if body.size_hint().lower() > limit {
+    let announced = headers.get(CONTENT_LENGTH).and_then(|length| {
+        let length = length.to_str().ok()?;
+        length.parse::<u64>().ok()
+    });
+    if announced.is_some_and(|length| length > limit) {
         return Err(too_large());
     }
     let _slot = state.upload_slots.try_acquire().map_err(|_| {

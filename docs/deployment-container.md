@@ -10,7 +10,7 @@ Build from the repository root after reviewing the embedded SQL in `packages/dat
 docker build -f apps/api/Dockerfile -t homebeats-api .
 ```
 
-Create the PostgreSQL database first. Store the [API environment](./env.md) outside the repository, for example in a protected `/etc/homebeats/api.env` file. Set `ENVIRONMENT=production` and `MUSIC_DIR=/music`, add the [generated secrets](./env.md#generate-the-secrets) and supply `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`. Use a hostname reachable from the container. PostgreSQL TLS verification defaults to on in production. For a private CA, mount its certificate read-only and set `DB_SSL_ROOT_CERT` to the path inside the container.
+Create the PostgreSQL database first. Store the [API environment](./env.md) outside the repository, for example in a protected `/etc/homebeats/api.env` file. Set `ENVIRONMENT=production`, `MUSIC_DIR=/music` and `AUTH_PUBLIC_URL` to the address people open, such as `https://music.example.com`, add the [generated secrets](./env.md#generate-the-secrets) and supply `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`. Use a hostname reachable from the container. PostgreSQL TLS verification defaults to on in production. For a private CA, mount its certificate read-only and set `DB_SSL_ROOT_CERT` to the path inside the container.
 
 For a reverse proxy running on the host, publish the HTTP port on loopback.
 
@@ -97,4 +97,4 @@ pnpm install --frozen-lockfile
 PUBLIC_API_URL=https://api.example.com pnpm --filter @homebeats/web build
 ```
 
-Serve `apps/web/dist` from a static host with a fallback to `index.html` for client-side routes. Add the web origin (`https://app.example.com`) to the API's `CORS_ALLOWED_ORIGINS`.
+Serve `apps/web/dist` from a static host with a fallback to `index.html` for client-side routes. Add the web origin (`https://app.example.com`) to the API's `CORS_ALLOWED_ORIGINS`. `AUTH_PUBLIC_URL` stays the address of the API (`https://api.example.com`).

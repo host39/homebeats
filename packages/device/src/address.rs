@@ -1,25 +1,23 @@
 //! The server's address as people type it.
 
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::IpAddr;
 
 use homebeats_core::{DomainError, DomainResult};
 use reqwest::Url;
 
-/// `scheme://host:port`. Without a scheme, `http` is only taken for places in the own network.
+/// `scheme://host:port`. Nobody can sign in over plain `http`, except to a server on this device.
 pub fn parse(text: &str) -> DomainResult<String> {
-    let invalid = || {
-        DomainError::validation("Enter an address such as https://music.example.com.")
-            .with_field("address")
-    };
+    let refused = |message| DomainError::validation(message).with_field("address");
+    let invalid = || refused("Enter an address such as https://music.example.com.");
     let text = text.trim();
     let url = if text.contains("://") {
         Url::parse(text)
     } else {
-        Url::parse(&format!("http://{text}")).and_then(|url| {
-            if url.host_str().is_some_and(is_nearby) {
-                Ok(url)
+        Url::parse(&format!("https://{text}")).and_then(|url| {
+            if is_here(&url) {
+                Url::parse(&format!("http://{text}"))
             } else {
-                Url::parse(&format!("https://{text}"))
+                Ok(url)
             }
         })
     };
@@ -28,32 +26,16 @@ pub fn parse(text: &str) -> DomainResult<String> {
     if !plain || !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
         return Err(invalid());
     }
+    if url.scheme() == "http" && !is_here(&url) {
+        return Err(refused("The address must begin with https://."));
+    }
     Ok(url.origin().ascii_serialization())
 }
 
-fn is_nearby(host: &str) -> bool {
-    let address = host.trim_matches(['[', ']']);
-    match address.parse() {
-        Ok(IpAddr::V4(address)) => {
-            address.is_private()
-                || address.is_loopback()
-                || address.is_link_local()
-                || is_shared(address)
-        }
-        Ok(IpAddr::V6(address)) => address.is_loopback() || address.is_unique_local(),
-        Err(_) => {
-            !host.contains('.')
-                || [".local", ".lan", ".home.arpa", ".internal"]
-                    .iter()
-                    .any(|end| host.ends_with(end))
-        }
-    }
-}
-
-/// `100.64.0.0/10`, which private networks such as Tailscale use.
-fn is_shared(address: Ipv4Addr) -> bool {
-    let [first, second, ..] = address.octets();
-    first == 100 && second & 0b1100_0000 == 64
+fn is_here(url: &Url) -> bool {
+    let host = url.host_str().unwrap_or_default();
+    let address = host.trim_matches(['[', ']']).parse::<IpAddr>();
+    host == "localhost" || address.is_ok_and(|address| address.is_loopback())
 }
 
 #[cfg(test)]
@@ -68,13 +50,11 @@ mod tests {
                 " https://music.example.com/albums?x=1 ",
                 "https://music.example.com",
             ),
-            ("192.168.1.10:3000", "http://192.168.1.10:3000"),
-            ("100.100.1.2:3000", "http://100.100.1.2:3000"),
-            ("[fd00::1]:3000", "http://[fd00::1]:3000"),
-            ("nas:3000", "http://nas:3000"),
-            ("nas.local", "http://nas.local"),
-            ("8.8.8.8", "https://8.8.8.8"),
-            ("http://music.example.com:80", "http://music.example.com"),
+            ("nas:3000", "https://nas:3000"),
+            ("192.168.1.10", "https://192.168.1.10"),
+            ("127.0.0.1:3000", "http://127.0.0.1:3000"),
+            ("localhost:3000", "http://localhost:3000"),
+            ("http://[::1]:3000", "http://[::1]:3000"),
         ] {
             assert_eq!(parse(typed).expect("an address"), address, "{typed}");
         }
@@ -86,6 +66,8 @@ mod tests {
             "",
             "   ",
             "ftp://example.com",
+            "http://music.example.com",
+            "http://192.168.1.10:3000",
             "https://me:pass@example.com",
             "a b",
         ] {

@@ -1,6 +1,6 @@
 use axum::body::Body;
 use axum::http::header::{
-    CONTENT_DISPOSITION, CONTENT_RANGE, CONTENT_TYPE, ETAG, IF_NONE_MATCH, RANGE,
+    ACCEPT, CONTENT_DISPOSITION, CONTENT_RANGE, CONTENT_TYPE, ETAG, HOST, IF_NONE_MATCH, RANGE,
 };
 use axum::http::{Method, Request, StatusCode};
 use homebeats_database::DbPool;
@@ -447,4 +447,62 @@ async fn suggestions_can_be_saved(db: DbPool) {
         .get(&format!("/api/v1/releases/{album}/artwork"), &token)
         .await;
     assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+async fn a_held_request_changes_nothing_after_signing_out(db: DbPool) {
+    let server = TestServer::start(db).await;
+    let alice = server.register("alice").await;
+    let track = server.upload("Song", &alice).await;
+    let track = id(&track.body).to_owned();
+
+    let late = server.sign_in("alice").await;
+    let file = wav(Some("Late"));
+    let (first, rest) = file.split_at(1000);
+    let upload = Request::post("/api/v1/tracks?fileName=late.wav");
+    server.held(upload, &late, first, rest).await;
+    // The body has all its bytes, and only its end is late.
+    let late = server.sign_in("alice").await;
+    let upload = Request::post("/api/v1/tracks?fileName=late.wav");
+    server.held(upload, &late, &file, b"").await;
+    let tracks = server.get("/api/v1/tracks", &alice).await;
+    assert_eq!(tracks.body["total"], 1);
+
+    let late = server.sign_in("alice").await;
+    let share = json!({"kind": "track", "subjectId": track, "days": 7, "downloadable": true});
+    let request = Request::post("/api/v1/shares").header(CONTENT_TYPE, "application/json");
+    let share = share.to_string();
+    server.held(request, &late, b"", share.as_bytes()).await;
+    let shares = server.get("/api/v1/shares", &alice).await;
+    assert_eq!(shares.body["total"], 0);
+
+    let late = server.sign_in("alice").await;
+    let edit = json!({"trackIds": [track], "title": "Late"});
+    let call = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "edit_tags", "arguments": edit}
+    });
+    let request = Request::post("/mcp")
+        .header(HOST, "music.example.com")
+        .header(ACCEPT, "application/json, text/event-stream")
+        .header(CONTENT_TYPE, "application/json");
+    let call = call.to_string();
+    server.held(request, &late, b"", call.as_bytes()).await;
+    let tracks = server.get("/api/v1/tracks", &alice).await;
+    assert_eq!(tracks.body["items"][0]["title"], "Song");
+}
+
+#[sqlx::test(migrations = false)]
+#[ignore = "requires Postgres; see the local checks in CLAUDE.md"]
+async fn a_cover_may_be_larger_than_other_bodies(db: DbPool) {
+    let server = TestServer::start(db).await;
+    let alice = server.register("alice").await;
+    let track = server.upload("Song", &alice).await;
+    let uri = format!("/api/v1/tracks/{}/artwork", id(&track.body));
+    let mut image = png(9, 9);
+    image.resize(3 * 1024 * 1024, 0);
+    let set = server.call(Method::PUT, &uri, &alice, image.clone()).await;
+    assert_eq!(set.status, StatusCode::OK, "{}", set.body);
+    assert_eq!(server.get(&uri, &alice).await.bytes, image);
 }

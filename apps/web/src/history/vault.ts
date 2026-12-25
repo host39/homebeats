@@ -15,7 +15,7 @@ import type { Memory } from "@web/history/memory";
 
 /**
  * What the account is on this device. Nothing is sent while it is `locked` or `unproven`, which
- * means that the server reports no encryption without a proof that its owner ended it, or an older
+ * means that the server reports the end of encryption, which nobody asked for here, or an older
  * vault than this device knows.
  */
 export type Status = "off" | "locked" | "unlocked" | "unproven";
@@ -79,6 +79,8 @@ export function createVault(
   let keys: Keys | null = null;
   /** Sent to the server without an answer yet, so the vault may already use it. */
   let pending: Keys | null = null;
+  /** The person is turning encryption off here. Never stored, so that a restart ends it too. */
+  let isEnding = false;
   let retired: RetiredKey[] = [];
   /** What the server answered last, also when it is not believed. */
   let offered: Header | null = null;
@@ -173,7 +175,10 @@ export function createVault(
     const { epoch, isOn } = memory.get();
     try {
       // An account that was only seen locked has no checked epoch yet.
-      return from.standing(keys, isOn ? Math.max(epoch, 1) : epoch, next, retired);
+      const seen = isOn ? Math.max(epoch, 1) : epoch;
+      const standing = from.standing(keys, seen, next, retired, isEnding);
+      // A server can show an end that it once refused, so the person confirms it.
+      return standing === "ended" ? "unproven" : standing;
     } catch (error) {
       if (from.isVaultError(error, "Unproven") || from.isVaultError(error, "Rollback")) {
         return "unproven";
@@ -283,9 +288,6 @@ export function createVault(
       known.set(kid, keys);
       memory.set({ settled: kid });
     },
-    get hasKeys(): boolean {
-      return known.size > 0;
-    },
     newId: () => unlocked().crypto.newSlotId(),
     seal(id: string, content: unknown): Envelope {
       const { crypto, keys } = unlocked();
@@ -328,27 +330,41 @@ export function createVault(
       const { crypto, keys, header } = unlocked();
       const fresh = crypto.generateKeys();
       const slots = newSlots(crypto, fresh, recovery, password);
-      const { rotation } = crypto.rotate(fresh, keys, header, slots, seen());
+      const { rotation } = crypto.rotate(fresh, keys, header, slots, seen(), null);
       pending = fresh;
       await post(authRoutes.rotateVault, rotation);
       // A server that goes on with the replaced key is found out now.
       memory.saw(header.epoch + 1);
     },
 
-    /** Deletes the vault. Its history must be on this device before. */
-    async disable() {
+    /**
+     * Turns encryption off, because the person wants it now. `bringHome` moves the history to this
+     * device. The end is signed last, because the server can keep a signed one that it refuses.
+     */
+    async end(bringHome: () => Promise<void>) {
       const { crypto, keys, header } = unlocked();
-      await post(authRoutes.disableVault, crypto.disable(keys, header, seen()));
-      // This person ended it here, so this device needs no confirmation later.
-      memory.end(header.epoch + 1);
+      const ask = () => send(route(authRoutes.disableVault));
+      await ask();
+      await bringHome();
+      await ask();
+      isEnding = true;
+      try {
+        await post(authRoutes.disableVault, crypto.disable(keys, header, seen()));
+        // A server that goes on as before is found out now.
+        memory.end(header.epoch + 1);
+        await read();
+        if (status !== "off") return;
+        // Another device may have sent something at the last moment. The key still opens it.
+        await bringHome();
+        await dropKeys();
+      } finally {
+        isEnding = false;
+      }
     },
 
-    /** Encryption is off, and no chapter needs the key any more. */
-    async forget() {
-      const kid = keys && crypto?.keyId(keys);
-      const end = retired.find((entry) => entry.kid === kid);
-      memory.end(end ? end.epoch + 1 : 0);
-      await dropKeys();
+    /** The server says that there is no vault. */
+    get isGone(): boolean {
+      return offered === null;
     },
 
     /** The person knows why the server answers something else than this device remembers. */

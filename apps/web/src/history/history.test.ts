@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { loadVault, newRecoveryKey } from "@rsauth/vault";
+import { type Disable, loadVault, newRecoveryKey } from "@rsauth/vault";
 import { beforeAll, beforeEach, describe, expect, test } from "@rstest/core";
 import { keepExportKey } from "@web/auth/exportKeys";
 import { createHistory } from "@web/history/history";
@@ -192,7 +192,10 @@ test("a native app keeps the key between two starts, until it ends", async () =>
   expect((await app()).state.status).toBe("unlocked");
 
   await first.turnOff();
-  expect((await app()).state.status).toBe("off");
+  const ended = await app();
+  expect(ended.state.status).toBe("unproven");
+  expect(await store.read()).not.toBeNull();
+  await ended.believe();
   expect(await store.read()).toBeNull();
   expect((await app()).state.status).toBe("off");
 });
@@ -237,7 +240,7 @@ test("a server that denies the vault gets nothing", async () => {
   await second.add(play("private"));
   await second.sync();
   expect(second.state.status).toBe("unproven");
-  await second.secure(second.vault.believe);
+  await second.believe();
   expect(second.state).toMatchObject({ status: "off", waiting: 1 });
 });
 
@@ -268,7 +271,7 @@ test("a replaced key does not come back, also after signing out", async () => {
   expect(later.state).toMatchObject({ status: "unproven", waiting: 1 });
 
   // The person says that the server was restored from a backup.
-  await later.secure(later.vault.believe);
+  await later.believe();
   expect(later.state).toMatchObject({ status: "unlocked", waiting: 0 });
   expect(ids(later)).toEqual(["play-0", "play-1", "private"]);
 });
@@ -370,7 +373,35 @@ test("turning encryption off keeps what another device sends at the last moment"
   expect(ids(first)).toEqual(["last", "play-0", "play-1"]);
   expect(server.chapters.size).toBe(0);
   await second.sync();
+  expect(second.state.status).toBe("unproven");
+  await second.believe();
   expect(second.state.status).toBe("off");
+});
+
+test("an end that the server refused does not count later", async () => {
+  const first = await encrypted();
+  server.refuse("GET", /disable/);
+  await expect(first.turnOff()).rejects.toThrow("VAULT_IN_USE");
+  expect(server.chapters.size).toBe(1);
+
+  server.refuse("POST", /disable/);
+  await expect(first.turnOff()).rejects.toThrow("VAULT_IN_USE");
+  const [, end] = server.refused as [unknown, Disable];
+  await first.sync();
+  expect(first.state).toMatchObject({ status: "unlocked", waiting: 0 });
+
+  const sent = [...server.chapters];
+  server.showEnd(end);
+  await first.add(play("private"));
+  await first.sync();
+  expect(first.state).toMatchObject({ status: "unproven", waiting: 1 });
+  expect([...server.chapters]).toEqual(sent);
+
+  // The person did turn it off, and what only this key opens comes along.
+  await first.believe();
+  expect(first.state).toMatchObject({ status: "off", waiting: 3 });
+  expect(ids(first)).toEqual(["play-0", "play-1", "private"]);
+  expect(server.chapters.size).toBe(0);
 });
 
 describe("a connection that ends at any request", () => {
@@ -423,6 +454,8 @@ describe("a connection that ends at any request", () => {
     server.recover();
     await history.sync();
     expect(ids(history)).toEqual(["play-0", "play-1"]);
+    // The answer about the end got lost, so the person is asked once.
+    if (history.state.status === "unproven") await history.believe();
     if (history.state.status !== step.status) await step.work(history);
     expect(history.state.status).toBe(step.status);
     expect(ids(history)).toEqual(["play-0", "play-1"]);
