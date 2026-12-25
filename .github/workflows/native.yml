@@ -46,11 +46,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS and Windows only while the repository variable WINDOWS_AND_MACOS is `true`.
-        system: ${{ fromJSON(vars.WINDOWS_AND_MACOS == 'true' && '["Linux", "macOS", "Windows"]' || '["Linux"]') }}
+        # Windows only while the repository variable ENABLE_EXE is `true`, macOS (Apple silicon and
+        # Intel) only while ENABLE_DMG is.
+        system: >-
+          ${{ fromJSON(format('["Linux"{0}{1}]',
+          vars.ENABLE_EXE == 'true' && ', "Windows"' || '',
+          vars.ENABLE_DMG == 'true' && ', "macOS", "macOS-Intel"' || '')) }}
     # The oldest supported Ubuntu: an AppImage runs on systems with this glibc or newer.
     runs-on: >-
-      ${{ fromJSON('{"Linux": "ubuntu-22.04", "macOS": "macos-latest", "Windows": "windows-latest"}')[matrix.system] }}
+      ${{ fromJSON('{"Linux": "ubuntu-22.04", "macOS": "macos-latest", "macOS-Intel": "macos-26-intel", "Windows": "windows-latest"}')[matrix.system] }}
     timeout-minutes: 60
     defaults:
       run:
