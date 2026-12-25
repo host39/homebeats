@@ -4,7 +4,7 @@
 NATIVE := packages/native
 
 desktop:
-	pnpm --filter @homebeats/dap tauri build
+	pnpm --filter @homebeats/dca tauri build
 
 native-check:
 	mkdir -p apps/web/dist
@@ -13,7 +13,7 @@ native-check:
 	cargo test --manifest-path $(NATIVE)/Cargo.toml --workspace
 
 dev-desktop:
-	pnpm --filter @homebeats/dap tauri dev
+	pnpm --filter @homebeats/dca tauri dev
 
 apk:
 	pnpm --filter @homebeats/apk tauri android build --debug --apk --target aarch64

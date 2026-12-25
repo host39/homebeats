@@ -89,7 +89,7 @@ See [local checks](CLAUDE.md#local-checks) for Postgres and Bruno integration te
 | `apps/api` | `homebeats-api` | axum HTTP server, composition root, OpenAPI routes and manual migration command |
 | `apps/web` | `@homebeats/web` | Rsbuild and React Router SPA |
 | `apps/apk` | `homebeats-apk` | [Android app](./apps/apk/README.md) |
-| `apps/dap` | `homebeats-dap` | [Desktop app](./apps/dap/README.md) for Linux, Windows, and macOS |
+| `apps/dca` | `homebeats-dca` | [Desktop app](./apps/dca/README.md) for Linux, Windows, and macOS |
 | `packages/core` | `homebeats-core` | Domain entities, services, ports, shared errors and types |
 | `packages/database` | `homebeats-database` | Postgres pool, env, migrations, seed, sqlx repositories |
 | `packages/device` | `homebeats-device` | The API on the device for the native apps: forwards to the server, plays and lists the copies |
