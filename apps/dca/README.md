@@ -20,4 +20,4 @@ Install the [system libraries for Tauri](https://v2.tauri.app/start/prerequisite
 
 The [Desktop apps workflow](../../.github/workflows/native.yml) builds the `.deb`, AppImage, `.dmg`, and Windows installer, starts each app once, and keeps the packages for 14 days. They are not signed by a known publisher, so macOS and Windows ask before the first start.
 
-The macOS and Windows jobs are switched off until shortly before the first release, so for now the workflow makes only the Linux packages. The repository variable `WINDOWS_AND_MACOS` with the value `true` turns them on. Until then, `make desktop` builds the package on such a computer.
+The macOS and Windows jobs are switched off until shortly before the first release, so for now the workflow makes only the Linux packages. The repository variables `ENABLE_EXE` (Windows) and `ENABLE_DMG` (macOS, Apple silicon and Intel) turn them on with the value `true`. Until then, `make desktop` builds the package on such a computer.
