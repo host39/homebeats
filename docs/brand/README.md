@@ -73,6 +73,6 @@ Outfit (headings, wordmark) and Inter (body), as in the Host39 kit. Both are und
 - On light backgrounds use the light icon with its mist edge; on dark backgrounds use the dark or on-dark icon and the `-white` lockups.
 - In text, write "beats" in lowercase.
 
-## Trademark
+## Branding Permissions
 
-The Homebeats™ name and logo are trademarks of this project. The repository's license does not cover them or the image files in this folder, and nobody may use them for another project. See [TRADEMARKS.md](../../TRADEMARKS.md).
+See [BRANDING.md](../../BRANDING.md) for logo and icon reuse, including in forks.
