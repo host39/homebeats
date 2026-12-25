@@ -45,11 +45,6 @@ const ChooseServer: FC = () => {
           onChange={(event) => setAddress(event.currentTarget.value)}
           required
         />
-        {address.trim().toLowerCase().startsWith("http://") && (
-          <p className="text-sm text-muted">
-            This connection is not encrypted. Use it only in a network you trust.
-          </p>
-        )}
         <Button type="submit" variant="primary" className="w-full" disabled={choose.isPending}>
           {choose.isPending ? "Connecting" : "Connect"}
         </Button>

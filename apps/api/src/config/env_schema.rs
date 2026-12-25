@@ -194,6 +194,7 @@ mod tests {
         ("DB_USER", "postgres"),
         ("DB_PASSWORD", "postgres"),
     ];
+    const PUBLIC_URL: (&str, &str) = ("AUTH_PUBLIC_URL", "https://music.example.com");
 
     fn env(extra: &[(&str, &str)]) -> Env {
         let setup = opaque_setup();
@@ -203,6 +204,7 @@ mod tests {
                 ("MUSIC_DIR", "/music"),
                 ("AUTH_OPAQUE_SETUP", setup.as_str()),
                 ("AUTH_ENCRYPTION_KEY", ENCRYPTION_KEY),
+                PUBLIC_URL,
             ])
             .chain(extra)
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
@@ -261,7 +263,27 @@ mod tests {
         let error = AppConfig::parse(&env).expect_err("incomplete");
         assert_eq!(
             error.fields,
-            ["SECRET_KEY", "MUSIC_DIR", "AUTH_OPAQUE_SETUP"]
+            [
+                "SECRET_KEY",
+                "MUSIC_DIR",
+                "AUTH_PUBLIC_URL",
+                "AUTH_OPAQUE_SETUP"
+            ]
+        );
+    }
+
+    #[test]
+    fn names_settings_without_effect() {
+        let error = AppConfig::parse(&env(&[
+            ("ENVIRONMENT", "local"),
+            ("AUTH_OIDC_ISSUER", "https://auth.example.com"),
+            ("AUTH_REGISTRATON", "open"),
+        ]))
+        .expect_err("refused");
+        assert_eq!(
+            error.to_string(),
+            "api.config.env.invalid AUTH_OIDC_ISSUER (nothing enabled uses it), \
+             AUTH_REGISTRATON (unknown, did you mean AUTH_REGISTRATION?)"
         );
     }
 

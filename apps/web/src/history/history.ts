@@ -203,11 +203,6 @@ export function createHistory(
 
   async function syncNow() {
     await follow();
-    // Another device sent something while encryption was turned off. The key still opens it.
-    if (vault.status === "off" && vault.hasKeys) {
-      await bringHome();
-      await vault.forget();
-    }
     await onLatest(push);
   }
 
@@ -317,8 +312,20 @@ export function createHistory(
       run(async () => {
         await follow();
         if (vault.status !== "unlocked") throw new Error("Unlock your history first.");
-        await bringHome();
-        await vault.disable();
+        await vault.end(bringHome);
+      }),
+
+    /** The person confirms what the server says about the vault, which this device doubts. */
+    believe: () =>
+      run(async () => {
+        await follow();
+        if (vault.status !== "unproven") return;
+        // Encryption ended. Nobody has the key any more but this device.
+        if (vault.isGone) {
+          await pull();
+          for (const { id, plays } of readable()) await takeHome(id, plays);
+        }
+        await vault.believe();
         await syncNow();
       }),
   };

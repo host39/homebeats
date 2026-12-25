@@ -1,15 +1,19 @@
 //! The rsauth adapter: the only module that names `rsauth`, so a library upgrade touches one
 //! place. See rsauth's `docs/integration.md`.
 
+use std::future::ready;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use axum::body::Body;
 use axum::extract::{FromRequestParts, Query, Request, State};
 use axum::http::Method;
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use futures_util::{StreamExt, stream};
 use homebeats_core::{
     AccountKeys, Actor, BoxError, DomainError, DomainResult, PlayerPassword, UserId,
 };
@@ -18,7 +22,8 @@ use homebeats_middleware::HttpError;
 use homebeats_security::{MediaTickets, SecretKey};
 use jiff::Timestamp;
 use rsauth::{
-    ACCESS_TOKEN_PREFIX, AuthConfig, AuthError, Principal, Role, RsAuth, Scope, User, bearer,
+    ACCESS_TOKEN_PREFIX, AuthConfig, AuthError, ConfigError, Principal, Role, RsAuth, Scope, User,
+    bearer,
 };
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
@@ -32,23 +37,37 @@ const PURGE_INTERVAL: Duration = Duration::from_secs(60 * 60);
 pub struct IdentityConfig(AuthConfig);
 
 impl IdentityConfig {
-    /// Fails with the name of every invalid variable. Personal access tokens are on unless
-    /// `AUTH_ACCESS_TOKENS` says otherwise: the MCP server and scripts sign in with them. So is
-    /// the vault unless `AUTH_VAULT` says otherwise: play histories need its key.
-    pub fn parse(env: &Env) -> Result<Self, Vec<&'static str>> {
+    /// Fails with the name of every variable that is invalid or has no effect. Personal access
+    /// tokens are on unless `AUTH_ACCESS_TOKENS` says otherwise: the MCP server and scripts sign
+    /// in with them. So is the vault unless `AUTH_VAULT` says otherwise: play histories need its
+    /// key.
+    pub fn parse(env: &Env) -> Result<Self, Vec<String>> {
         let mut variables = env.vars().clone();
         for wanted in ["AUTH_ACCESS_TOKENS", "AUTH_VAULT"] {
             if env.get(wanted).is_none() {
                 variables.insert(wanted.to_owned(), "true".to_owned());
             }
         }
-        let config = AuthConfig::parse(&variables).map_err(|error| error.fields)?;
+        let config = AuthConfig::parse(&variables).map_err(names)?;
         // rsauth's Postgres storage needs it, and would only say so once the server starts.
         if config.encryption().is_none() {
-            return Err(vec!["AUTH_ENCRYPTION_KEY"]);
+            return Err(vec!["AUTH_ENCRYPTION_KEY".to_owned()]);
         }
         Ok(Self(config))
     }
+}
+
+/// The names in `error`, and why a setting has no effect.
+fn names(error: ConfigError) -> Vec<String> {
+    let invalid = error.fields.into_iter().map(str::to_owned);
+    let ignored = error.ignored.into_iter().map(|setting| {
+        let reason = match setting.closest {
+            Some(closest) => format!("unknown, did you mean {closest}?"),
+            None => "nothing enabled uses it".to_owned(),
+        };
+        format!("{} ({reason})", setting.name)
+    });
+    invalid.chain(ignored).collect()
 }
 
 /// New values for every secret the server needs, as lines of an environment file.
@@ -248,10 +267,9 @@ impl<S: Send + Sync> FromRequestParts<S> for SignedIn {
 
 /// Answers `401` without a valid session or access token.
 pub async fn guard(State(identity): State<Identity>, request: Request, next: Next) -> Response {
-    let caller = identity
-        .verify(authorization(&request), request.method())
-        .await;
-    enter(caller, request, next).await
+    let method = request.method().clone();
+    let caller = identity.verify(authorization(&request), &method).await;
+    enter_until_read(identity, caller, method, request, next).await
 }
 
 /// Whether the caller's token may change things. Set by [`mcp_guard`].
@@ -267,12 +285,13 @@ pub async fn mcp_guard(
 ) -> Response {
     let token = authorization(&request);
     let writer = identity.verify(token, &Method::POST).await;
-    let (caller, may_write) = match writer {
-        Err(AuthError::Internal { .. }) | Ok(_) => (writer, true),
-        Err(_) => (identity.verify(token, &Method::GET).await, false),
+    let (caller, needed) = match writer {
+        Err(AuthError::Internal { .. }) | Ok(_) => (writer, Method::POST),
+        Err(_) => (identity.verify(token, &Method::GET).await, Method::GET),
     };
-    request.extensions_mut().insert(MayWrite(may_write));
-    enter(caller, request, next).await
+    let may_write = MayWrite(needed == Method::POST);
+    request.extensions_mut().insert(may_write);
+    enter_until_read(identity, caller, needed, request, next).await
 }
 
 #[derive(Deserialize)]
@@ -311,6 +330,43 @@ fn authorization(request: &Request) -> Option<&str> {
     request.headers().get(AUTHORIZATION)?.to_str().ok()
 }
 
+/// Why a body did not end well.
+type Refused = Arc<Mutex<Option<AuthError>>>;
+
+/// [`enter`] for requests that may change something. A client chooses when its body arrives, so
+/// the token is checked again at the end of the body. When it is no longer good for `needed`, the
+/// body breaks off, so that no handler can use it.
+async fn enter_until_read(
+    identity: Identity,
+    caller: Result<Caller, AuthError>,
+    needed: Method,
+    request: Request,
+    next: Next,
+) -> Response {
+    let refused = Refused::default();
+    let reason = Arc::clone(&refused);
+    let header = authorization(&request).map(str::to_owned);
+    let check = async move {
+        let error = identity.verify(header.as_deref(), &needed).await.err()?;
+        let broken = axum::Error::new(error.to_string());
+        *reason.lock().unwrap_or_else(PoisonError::into_inner) = Some(error);
+        Some(Err(broken))
+    };
+    let request = request.map(|body| {
+        let check = stream::once(check).filter_map(ready);
+        Body::from_stream(body.into_data_stream().chain(check))
+    });
+    let response = enter(caller, request, next).await;
+    let error = refused
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+    match error {
+        Some(error) => rsauth::HttpError::from(error).into_response(),
+        None => response,
+    }
+}
+
 async fn enter(caller: Result<Caller, AuthError>, mut request: Request, next: Next) -> Response {
     match caller {
         Ok(caller) => {
@@ -325,10 +381,11 @@ async fn enter(caller: Result<Caller, AuthError>, mut request: Request, next: Ne
 #[cfg(test)]
 pub(crate) mod testing {
     use homebeats_database::Env;
+    use rsauth::base64url;
     use rsauth::opaque::{Login, Registration};
-    use rsauth::testing::Fakes;
+    use rsauth::testing::{Fakes, SERVER};
     use rsauth::vault::{Keys, OsRandom, RecoveryKey, new_id};
-    use rsauth::{AuthConfig, ClientInfo, NewAccessToken, RsAuth, Scope};
+    use rsauth::{AuthConfig, ClientInfo, NewAccessToken, RsAuth, Scope, bind_to_server};
 
     use crate::helpers::auth::{Identity, IdentityConfig};
 
@@ -346,6 +403,7 @@ pub(crate) mod testing {
             ("AUTH_ENCRYPTION_KEY", ENCRYPTION_KEY),
             ("AUTH_SETUP_TOKEN", SETUP_TOKEN),
             ("AUTH_REGISTRATION", "open"),
+            ("AUTH_PUBLIC_URL", SERVER),
         ]))
         .expect("valid auth settings")
     }
@@ -353,6 +411,7 @@ pub(crate) mod testing {
     /// rsauth in memory, for tests that need no Postgres.
     pub async fn identity() -> Identity {
         let config = AuthConfig::builder()
+            .public_url(SERVER)
             .opaque_setup(Fakes::SETUP)
             .build()
             .expect("valid auth config");
@@ -459,7 +518,12 @@ pub(crate) mod testing {
             .enroll_finish(step.token.expose(), &record.upload)
             .await
             .expect("enrolled");
+        sign_in(identity, username).await
+    }
 
+    /// Another session of `username`.
+    pub async fn sign_in(identity: &Identity, username: &str) -> String {
+        let opaque = identity.0.opaque().expect("password sign-in is on");
         let client = ClientInfo::default();
         let (login, request) = Login::start(PASSWORD).expect("started");
         let step = opaque
@@ -467,8 +531,14 @@ pub(crate) mod testing {
             .await
             .expect("answered");
         let proof = login.finish(PASSWORD, &step.response).expect("finished");
+        let server_proof = bind_to_server(SERVER, &base64url::encode(&proof.session_key));
         let outcome = opaque
-            .login_finish(step.token.expose(), &proof.finalization, &client)
+            .login_finish(
+                step.token.expose(),
+                &proof.finalization,
+                &server_proof,
+                &client,
+            )
             .await
             .expect("signed in");
         let signed_in = outcome.session().expect("no second step");

@@ -4,6 +4,7 @@ import {
   type AccessTokenScope,
   accessTokenListBodySchema,
   authRoutes,
+  bindToServer,
   createdAccessTokenBodySchema,
   enrollmentBodySchema,
   mfaChallengeBodySchema,
@@ -22,6 +23,7 @@ import {
 import * as opaque from "@serenity-kit/opaque";
 import { apiFetch, send } from "@web/api/client";
 import { keepExportKey } from "@web/auth/exportKeys";
+import { deviceToken, keepDeviceToken, serverAddress } from "@web/auth/server";
 import { endPageSession, getUsername, startSession, toUsername } from "@web/auth/token";
 import { log } from "@web/logging";
 
@@ -70,18 +72,27 @@ type Login = { exportKey: string } & (
 /** Proves the password, which starts a session or leads to the challenge of the second step. */
 async function logIn(username: string, password: string): Promise<Login> {
   await opaque.ready;
+  const server = await serverAddress();
   const { clientLoginState, startLoginRequest } = opaque.client.startLogin({ password });
   const started = await apiFetch(
     route(authRoutes.opaqueLoginStart),
     opaqueLoginStartBodySchema,
-    post({ username, credentialRequest: startLoginRequest })
+    post({
+      username,
+      credentialRequest: startLoginRequest,
+      device: deviceToken(server, username),
+    })
   );
   const loginResponse = started.data.credentialResponse;
   const login = opaque.client.finishLogin({ clientLoginState, loginResponse, password });
   if (!login) throw new Error("The username or the password is wrong.");
   const response = await send(
     route(authRoutes.opaqueLoginFinish),
-    post({ login: started.data.login, credentialFinalization: login.finishLoginRequest })
+    post({
+      login: started.data.login,
+      credentialFinalization: login.finishLoginRequest,
+      serverProof: await bindToServer(server, login.sessionKey),
+    })
   );
   const { exportKey } = login;
   const body: unknown = await response.json();
@@ -90,10 +101,12 @@ async function logIn(username: string, password: string): Promise<Login> {
     if (data.status !== "mfa_required") {
       throw new Error("This account must set up two-factor sign-in, which this app cannot do yet.");
     }
+    keepDeviceToken(server, username, data.device);
     return { exportKey, challenge: data.challenge };
   }
   const { data } = signInBodySchema.parse(body);
   checkPerson(username, data.user);
+  keepDeviceToken(server, username, data.device);
   return { exportKey, token: data.token, rekey: data.rekey };
 }
 
@@ -247,6 +260,7 @@ export async function enroll(enrollment: string, password: string): Promise<stri
 export async function changePassword(password: string, newPassword: string): Promise<void> {
   checkPassword(newPassword);
   await opaque.ready;
+  const server = await serverAddress();
   const { clientLoginState, startLoginRequest } = opaque.client.startLogin({ password });
   const { clientRegistrationState, registrationRequest } = opaque.client.startRegistration({
     password: newPassword,
@@ -254,7 +268,11 @@ export async function changePassword(password: string, newPassword: string): Pro
   const { data } = await apiFetch(
     route(authRoutes.opaquePasswordStart),
     opaquePasswordStartBodySchema,
-    post({ credentialRequest: startLoginRequest, registrationRequest })
+    post({
+      credentialRequest: startLoginRequest,
+      registrationRequest,
+      device: deviceToken(server, getUsername() ?? ""),
+    })
   );
   const loginResponse = data.credentialResponse;
   const login = opaque.client.finishLogin({ clientLoginState, loginResponse, password });
@@ -267,6 +285,7 @@ export async function changePassword(password: string, newPassword: string): Pro
   const finish = {
     change: data.change,
     credentialFinalization: login.finishLoginRequest,
+    serverProof: await bindToServer(server, login.sessionKey),
     registrationRecord,
   };
   await send(route(authRoutes.opaquePasswordFinish), post(finish));

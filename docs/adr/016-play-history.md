@@ -20,7 +20,7 @@ RSAuth has a key vault for data that a server keeps and cannot read, with one re
 - **Devices send every 15 minutes**, when the history opens, and before signing out, so that the time of an upload says little about one play.
 - **The server checks three things** without reading: the chapter is sealed with the account's current key, it replaces the version that the device had read, and it stays within a size and a number of chapters. A device that was too late reads the chapter again and adds its plays then.
 - **Ways to unlock**: a recovery key always, and the sign-in password, a passphrase, or security keys as the person likes. In a browser the key stays in memory, so a page that was loaded again asks for one of them. The desktop and Android apps keep it in the system's secret store until the person signs out, and ask at each start where the system has none. Locked devices send nothing, keep new plays, and play music as before.
-- **Turning encryption off** moves the history to the device that does it, deletes it from the server, and ends the vault last. Other devices lose their copy.
+- **Turning encryption off** moves the history to the device that does it, deletes it from the server, and ends the vault last. It first asks the server whether it accepts the end, so that a refused one leaves nothing signed. Every other device stops, sends nothing, and asks the person once. When the person confirms, it takes home what its key still opens and forgets the key. When the answer to the end gets lost, the device that turned it off asks too.
 - **A replaced key** encrypts every chapter again. Any unlocked device goes on when that was interrupted.
 - **No cryptography is written here.** `packages/vault` builds RSAuth's module for the browser, and the page loads it only for accounts with encryption.
 
@@ -35,6 +35,7 @@ A server that was taken over may work together with somebody who found a lost de
 | It answers for another person than the one who signed in | The session ends | Medium |
 | It adds chapters made with a replaced key, which the device would encrypt again as its own | Once every chapter has the current key, earlier keys open nothing | Medium |
 | It returns an older copy of a chapter, or one that was deleted | Each chapter has a count of its changes inside the encrypted part. A device that still has the newer plays sends them again. Otherwise it leaves the chapter out and asks | Medium |
+| It refuses the end of encryption, keeps the signed proof, and shows it later | It believes a proof without a question only while the person turns encryption off there. Otherwise it asks | Medium |
 | It says that an account has no encryption that this device only saw locked | It asks | Low |
 | It names an address on the device as the id of a chapter | It only takes ids of the usual form | Low |
 

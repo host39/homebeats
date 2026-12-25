@@ -1,6 +1,8 @@
 //! Helpers for colocated route tests.
 
 use std::collections::VecDeque;
+use std::convert::Infallible;
+use std::future::ready;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -8,7 +10,9 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
+use axum::http::request::Builder;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
+use futures_util::{StreamExt, stream};
 use homebeats_core::{
     Artwork, DomainResult, Environment, ImportRequest, LogLevel, Lyrics, LyricsSuggestion,
     MusicCatalog, RecordingQuery, ReleaseSuggestion, SourceDownload, SourceImporter, SourceItem,
@@ -193,6 +197,10 @@ impl TestServer {
         auth::register(&self.identity, username).await
     }
 
+    pub async fn sign_in(&self, username: &str) -> String {
+        auth::sign_in(&self.identity, username).await
+    }
+
     pub async fn call(
         &self,
         method: Method,
@@ -224,6 +232,23 @@ impl TestServer {
             .body(Body::from(body.to_string()))
             .expect("request");
         send(self.router.clone(), request).await
+    }
+
+    /// Sends the headers and `first`, signs out, and only then sends `rest`. The answer must be
+    /// `401`.
+    pub async fn held(&self, request: Builder, token: &str, first: &[u8], rest: &[u8]) {
+        let (identity, session) = (self.identity.clone(), token.to_owned());
+        let rest = Bytes::copy_from_slice(rest);
+        let late = async move {
+            auth::sign_out(&identity, &session).await;
+            Ok::<_, Infallible>(rest)
+        };
+        let first = ready(Ok(Bytes::copy_from_slice(first)));
+        let body = Body::from_stream(stream::once(first).chain(stream::once(late)));
+        let request = request.header(AUTHORIZATION, format!("Bearer {token}"));
+        let answer = send(self.router.clone(), request.body(body).expect("request")).await;
+        assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{}", answer.body);
+        assert_eq!(answer.body["code"], "UNAUTHORIZED");
     }
 
     /// Another credential of the account behind `session`, as a second device would have.

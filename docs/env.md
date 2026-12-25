@@ -57,10 +57,11 @@ The manual commands and `seed` use the database connection settings above. Only 
 
 ## Authentication
 
-Accounts, sessions, and roles come from rsauth ([ADR-005](./adr/005-authentication-with-rsauth.md)). Its routes are under `/api/auth` and `/api/admin`.
+Accounts, sessions, and roles come from rsauth ([ADR-005](./adr/005-authentication-with-rsauth.md)). Its routes are under `/api/auth` and `/api/admin`. The server does not start with an `AUTH_*` variable that does nothing, such as one of a sign-in method that is off or one with a typing mistake.
 
 | Variable | Default | Description |
 | --- | --- | --- |
+| `AUTH_PUBLIC_URL` | required | The address the apps reach the API at, such as `https://music.example.com`, without a path. It needs `https`, except for this computer (`http://localhost:3000`). A sign-in is made for this address, so a dishonest server cannot pass it on, and nobody can sign in at another one |
 | `AUTH_ENCRYPTION_KEY` | required | Seals display names in the database. 32 random bytes as base64url. Losing it makes the stored names unreadable |
 | `AUTH_OPAQUE_SETUP` | required while `password` is in `AUTH_METHODS` | Server half of every password record. Losing or replacing it makes every password fail, so back it up |
 | `AUTH_METHODS` | `password` | Sign-in methods, comma-separated: `password`, `oidc` |
@@ -69,7 +70,7 @@ Accounts, sessions, and roles come from rsauth ([ADR-005](./adr/005-authenticati
 | `AUTH_ACCESS_TOKENS` | `true` | Personal access tokens, which scripts and assistants sign in with |
 | `AUTH_VAULT` | `true` | Lets people encrypt their [play history](./adr/016-play-history.md) end to end. With `false` it stays on each device |
 | `AUTH_TRUSTED_PROXIES` | none | Addresses or CIDRs whose `X-Forwarded-For` is trusted. List the reverse proxy, or every client shares one address in the sign-in limits |
-| `AUTH_OIDC_ISSUER`, `AUTH_OIDC_CLIENT_ID` | none | OpenID Connect provider such as Authelia, required while `oidc` is in `AUTH_METHODS` |
+| `AUTH_OIDC_ISSUER`, `AUTH_OIDC_CLIENT_ID` | none | OpenID Connect provider such as Authelia, required while `oidc` is in `AUTH_METHODS`. The apps sign in with passwords only. A client of your own gives the provider a nonce made for `AUTH_PUBLIC_URL` ([how](https://github.com/atb00ker/rsauth/blob/main/docs/integration.md#the-servers-address)) |
 
 The remaining `AUTH_*` settings are in the [rsauth reference](https://github.com/atb00ker/rsauth/blob/main/docs/reference.md).
 
@@ -89,4 +90,4 @@ Public routes (no token required): `/`, `/health`, `/health/ready`. In `local`, 
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `PUBLIC_API_URL` | No | `http://localhost:3000` | Base URL for API requests from the browser (inlined at build time) |
+| `PUBLIC_API_URL` | No | `http://localhost:3000` | Base URL for API requests from the browser (inlined at build time). The same address as `AUTH_PUBLIC_URL` |

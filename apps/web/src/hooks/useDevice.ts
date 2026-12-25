@@ -1,7 +1,7 @@
 import type { DeviceResponse } from "@homebeats/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchDevice } from "@web/api/device";
-import { API_URL, DEVICE_URL } from "@web/config";
+import { DEVICE_URL, pageServer } from "@web/config";
 
 const KEY = ["device"];
 const POLL_MS = 5000;
@@ -34,5 +34,5 @@ export function useChangeDevice<Input>(
 export function useServer(): string {
   const device = useDevice();
   if (DEVICE_URL !== undefined) return device.data?.server ?? "";
-  return API_URL || window.location.origin;
+  return pageServer();
 }

@@ -17,6 +17,7 @@ Computers and phones should keep music for times without a connection ([#11](htt
 - **Copies follow the server** every 15 minutes, after each change made in the app, and when the connection returns.
 - **Android gets its own playback controls.** Its web view has no Media Session API and stops with the screen, so a foreground service keeps the app running and shows the controls. The page tells it what plays through one JavaScript interface.
 - **The system keeps the key of an encrypted history** ([ADR-016](./016-play-history.md)), through a route of the device. Signing out, or choosing another server, deletes it.
+- **The server's address needs `https`**, except for a server on the device itself, because a sign-in is made for this address ([ADR-005](./005-authentication-with-rsauth.md#integration-rules)).
 - **Links leave the app.** Any other address opens in the browser.
 
 ## Consequences

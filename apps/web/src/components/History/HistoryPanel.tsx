@@ -72,7 +72,8 @@ export const HistoryPanel: FC = () => {
           onClose={close}
         >
           The whole history moves to this device and is deleted from the server. Your other devices
-          lose their copy, and each device then keeps only its own plays.
+          ask whether you turned it off and lose their copy, and each device then keeps only its own
+          plays.
         </Confirm>
       )}
       {open && open !== "turn-on" && open !== "new-key" && open !== "turn-off" && (

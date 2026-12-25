@@ -39,6 +39,8 @@ export function fakeServer() {
   let failure: Failure | null = null;
   let after: { path: RegExp; work: () => void } | null = null;
   let hook: ((method: string, path: string) => Promise<void>) | null = null;
+  const refused: unknown[] = [];
+  let refusal: { method: string; path: RegExp } | null = null;
 
   function setHeader(next: Omit<Header, "epoch"> | null, at: number) {
     epoch = at;
@@ -84,6 +86,7 @@ export function fakeServer() {
   function readVault(path: string) {
     if (path.endsWith("/next")) return answer({ epoch: epoch + 1 });
     if (path.endsWith("/retired")) return list(retired);
+    if (path.endsWith("/disable")) return header ? nothing() : refuse(404, "VAULT_MISSING");
     return header ? answer(header) : refuse(404, "VAULT_MISSING");
   }
 
@@ -114,6 +117,15 @@ export function fakeServer() {
     after = null;
   }
 
+  function respond(method: string, path: string, query: URLSearchParams, body: unknown) {
+    if (refusal?.method === method && refusal.path.test(path)) {
+      refused.push(body);
+      return refuse(409, "VAULT_IN_USE");
+    }
+    if (path.startsWith("/api/v1/history")) return history(method, path, query, body);
+    return method === "GET" ? readVault(path) : changeVault(method, path, body);
+  }
+
   async function handle(url: string, { method = "GET", body }: RequestInit = {}) {
     const { pathname, searchParams } = new URL(url, "http://localhost");
     requests += 1;
@@ -124,11 +136,7 @@ export function fakeServer() {
     }
     const json = body ? JSON.parse(String(body)) : undefined;
     await hook?.(method, pathname);
-    let response: Response;
-    if (pathname.startsWith("/api/v1/history")) {
-      response = history(method, pathname, searchParams, json);
-    } else if (method === "GET") response = readVault(pathname);
-    else response = changeVault(method, pathname, json);
+    const response = respond(method, pathname, searchParams, json);
     if (lost) throw new TypeError("Failed to fetch");
     if (method !== "GET") pretend(pathname);
     return response;
@@ -136,6 +144,8 @@ export function fakeServer() {
 
   return {
     chapters,
+    /** The bodies of what `refuse` refused. */
+    refused,
     get kid() {
       return header?.kid;
     },
@@ -162,6 +172,10 @@ export function fakeServer() {
     afterwards(path: RegExp, work: () => void) {
       after = { path, work };
     },
+    /** Refuses every request like this one. */
+    refuse(method: string, path: RegExp) {
+      refusal = { method, path };
+    },
     /** What the server has now, for `restore`. */
     save: () => ({ header, epoch, retired: [...retired], chapters: [...chapters] }),
     restore(saved: Saved) {
@@ -169,6 +183,11 @@ export function fakeServer() {
       retired.splice(0, retired.length, ...saved.retired);
       chapters.clear();
       for (const [id, chapter] of saved.chapters) chapters.set(id, chapter);
+    },
+    /** Hides the vault, and shows `end` as the proof that its owner ended it. */
+    showEnd(end: Disable) {
+      retire(end);
+      header = null;
     },
     /** Pretends that nobody ever had a vault. */
     denyVault() {
