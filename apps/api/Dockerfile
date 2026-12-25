@@ -15,7 +15,7 @@ COPY packages/ packages/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     bash packages/vault/scripts/build.sh
 
-FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 # Node 25 and later ship no corepack: install the pnpm that `packageManager` names.
