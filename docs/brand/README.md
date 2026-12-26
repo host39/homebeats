@@ -2,13 +2,14 @@
 
 The brand for **beats**, robust, modern music applications you host yourself. It uses the palette and fonts of the [Host39 brand kit](https://github.com/host39/.github/tree/main/docs/brand).
 
-The logo is **the record**: a line-drawn disc on the Host39 rounded square, with an ember label at its centre. The light version (paper tile with a mist edge) is the default. The dark version (ink tile) is for dark surfaces.
+The main logo is **the record**: a line-drawn disc with an ember label at its centre and no square around it. Use `beats-mark` on light backgrounds and `beats-mark-white` on dark ones. `beats-icon`, the record on the Host39 rounded square, is only for places that need a square, such as app icons and square-only uploads.
 
 ## What's Inside
 
 - `logo/svg` and `logo/png`: every form of the logo.
-  - `beats-icon`: the record on its tile. `-dark` is the ink tile, `-on-dark` lifts the tile to #2E3C47 for very dark backgrounds.
-  - `beats-lockup`: icon plus wordmark. Use this wherever there is room.
+  - `beats-mark`: the record with no square, the main logo.
+  - `beats-icon`: the record on its tile, for places that need a square. The default is a paper tile with a mist edge, `-dark` is the ink tile, `-on-dark` lifts the tile to #2E3C47 for very dark backgrounds.
+  - `beats-lockup`: mark plus wordmark. Use this wherever there is room.
   - `beats-wordmark`: "beats" alone, in Outfit SemiBold converted to outlines (no font needed).
   - `beats-monochrome`: one colour on transparent, for themed icons, pinned tabs and print.
   - Files ending in `-white` are for dark backgrounds.
@@ -25,7 +26,10 @@ README header (paths are from the repository root; the kit sits in `docs/brand/`
 ```html
 <div align="center">
 
-<img src="docs/brand/logo/svg/beats-icon.svg" width="88" height="88" alt="" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo/svg/beats-mark-white.svg" />
+  <img src="docs/brand/logo/svg/beats-mark.svg" width="88" height="88" alt="" />
+</picture>
 
 # beats
 
@@ -66,11 +70,11 @@ Outfit (headings, wordmark) and Inter (body), as in the Host39 kit. Both are und
 
 ## Rules
 
-- Clear space around the icon is at least a quarter of its width; around a lockup, the height of the "b".
-- Smallest sizes: icon 16 px (use the favicon files at 32 px and below), lockup 96 px wide.
+- Clear space around the mark or icon is at least a quarter of its width; around a lockup, the height of the "b".
+- Smallest sizes: mark or icon 16 px (use the favicon files at 32 px and below), lockup 96 px wide.
 - Only the label is ember. The upper groove is ink, the lower one grey. Don't add grooves, fill the ring, or spin the logo file (a spinning record belongs in the player UI and stops under reduced motion).
 - Use the files as they are: no stretching, rotating, outlines, shadows or gradients, and no colours outside the Host39 palette.
-- On light backgrounds use the light icon with its mist edge; on dark backgrounds use the dark or on-dark icon and the `-white` lockups.
+- On light backgrounds use `beats-mark` and `beats-lockup`; on dark backgrounds use their `-white` versions. Where a square is needed, use the light icon with its mist edge on light backgrounds and the dark or on-dark icon on dark ones.
 - In text, write "beats" in lowercase.
 
 ## Branding Permissions
